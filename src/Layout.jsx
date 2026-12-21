@@ -113,7 +113,7 @@ function Footer() {
         <div><h3>Apoio</h3><Link to="/contacto">Centro de ajuda</Link><Link to="/envios">Envios</Link><Link to="/envios">Devoluções</Link><Link to="/favoritos">Favoritos</Link></div>
         <div><h3>Sobre nós</h3><Link to="/sobre">A Cave Royal</Link><Link to="/blog">Blog</Link><Link to="/contacto">Contacto</Link></div>
         <div><h3>Loja</h3>{categories.slice(0, 5).map((c) => <Link key={c.id} to={`/loja?categoria=${c.slug}`}>{c.name}</Link>)}</div>
-        <div><h3>Informação</h3><Link to="/termos">Termos e condições</Link><a href="https://www.livroreclamacoes.pt" target="_blank" rel="noreferrer">Livro de Reclamações</a><Link to="/loja">Todos os vinhos</Link></div>
+        <div><h3>Informação</h3><Link to="/termos">Termos e condições</Link><a href="https://www.livroreclamacoes.pt" target="_blank" rel="noreferrer">Livro de Reclamações</a><Link to="/loja">Todos os vinhos</Link>{import.meta.env.MODE === 'preview' && <Link to="/admin"><b>Área de administração</b></Link>}</div>
       </div>
       <div className="foot-end"><span>© {new Date().getFullYear()} Cave Royal. Todos os direitos reservados. Seja responsável, beba com moderação. Venda proibida a menores de 18 anos.</span><span className="pays"><i>MB WAY</i><i>Transferência</i><i>Na entrega</i></span></div>
     </footer>

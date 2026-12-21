@@ -1,4 +1,5 @@
 export async function api(method, url, body) {
+  if (import.meta.env.MODE === 'preview') return (await import('./demo.js')).demo(method, url, body)
   const raw = body instanceof Blob
   const res = await fetch('/api' + url, {
     method,

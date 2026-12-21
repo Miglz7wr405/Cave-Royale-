@@ -1,6 +1,6 @@
 import { StrictMode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter, Routes, Route } from 'react-router-dom'
 import '@fontsource-variable/sora'
 import '@fontsource-variable/big-shoulders-display'
 import './styles.css'
@@ -12,11 +12,12 @@ import Product from './pages/Product.jsx'
 import { Cart, Checkout } from './pages/Cart.jsx'
 import { About, Blog, Article, Contact, Wishlist, Shipping, Terms, NotFound } from './pages/Static.jsx'
 
+const Router = import.meta.env.MODE === 'preview' ? MemoryRouter : BrowserRouter
 const Admin = lazy(() => import('./admin/Admin.jsx'))
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route path="/admin/*" element={<Suspense fallback={null}><Admin /></Suspense>} />
         <Route element={<StoreProvider><Layout /></StoreProvider>}>
@@ -35,6 +36,6 @@ createRoot(document.getElementById('root')).render(
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
-    </BrowserRouter>
+    </Router>
   </StrictMode>,
 )
