@@ -1,0 +1,40 @@
+import { StrictMode, lazy, Suspense } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import '@fontsource-variable/sora'
+import '@fontsource-variable/big-shoulders-display'
+import './styles.css'
+import { StoreProvider } from './store.jsx'
+import Layout from './Layout.jsx'
+import Home from './pages/Home.jsx'
+import Shop from './pages/Shop.jsx'
+import Product from './pages/Product.jsx'
+import { Cart, Checkout } from './pages/Cart.jsx'
+import { About, Blog, Article, Contact, Wishlist, Shipping, Terms, NotFound } from './pages/Static.jsx'
+
+const Admin = lazy(() => import('./admin/Admin.jsx'))
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/admin/*" element={<Suspense fallback={null}><Admin /></Suspense>} />
+        <Route element={<StoreProvider><Layout /></StoreProvider>}>
+          <Route index element={<Home />} />
+          <Route path="loja" element={<Shop />} />
+          <Route path="vinho/:slug" element={<Product />} />
+          <Route path="carrinho" element={<Cart />} />
+          <Route path="finalizar" element={<Checkout />} />
+          <Route path="favoritos" element={<Wishlist />} />
+          <Route path="sobre" element={<About />} />
+          <Route path="blog" element={<Blog />} />
+          <Route path="blog/:slug" element={<Article />} />
+          <Route path="contacto" element={<Contact />} />
+          <Route path="envios" element={<Shipping />} />
+          <Route path="termos" element={<Terms />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  </StrictMode>,
+)

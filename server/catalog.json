@@ -1,0 +1,175 @@
+{
+ "categories": [
+  {
+   "slug": "vinho-tinto",
+   "name": "Vinho Tinto",
+   "image": "/img/c-tinto.jpg"
+  },
+  {
+   "slug": "vinho-branco",
+   "name": "Vinho Branco",
+   "image": "/img/c-branco.jpg"
+  },
+  {
+   "slug": "vinho-rose",
+   "name": "Vinho Rosé",
+   "image": "/img/c-rose.jpg"
+  },
+  {
+   "slug": "vinho-do-porto",
+   "name": "Vinho do Porto",
+   "image": "/img/c-porto.jpg"
+  },
+  {
+   "slug": "destilados",
+   "name": "Destilados",
+   "image": "/img/c-destilados.jpg"
+  }
+ ],
+ "products": [
+  {
+   "name": "Vinho de demonstração 01",
+   "category": "vinho-tinto",
+   "image": "/img/demo/moda.jpg",
+   "price_cents": 1000,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "featured",
+    "trending",
+    "top"
+   ],
+   "status": "in_stock"
+  },
+  {
+   "name": "Vinho de demonstração 02",
+   "category": "vinho-branco",
+   "image": "/img/demo/cab.jpg",
+   "price_cents": 1100,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "featured",
+    "top"
+   ],
+   "status": "in_stock"
+  },
+  {
+   "name": "Vinho de demonstração 03",
+   "category": "vinho-rose",
+   "image": "/img/demo/lag.jpg",
+   "price_cents": 1200,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "featured",
+    "top"
+   ],
+   "status": "in_stock"
+  },
+  {
+   "name": "Vinho de demonstração 04",
+   "category": "vinho-do-porto",
+   "image": "/img/demo/jw.jpg",
+   "price_cents": 1300,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "featured",
+    "gift",
+    "top"
+   ],
+   "status": "on_order"
+  },
+  {
+   "name": "Vinho de demonstração 05",
+   "category": "destilados",
+   "image": "/img/demo/jw.jpg",
+   "price_cents": 1400,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "featured",
+    "gift"
+   ],
+   "status": "in_stock"
+  },
+  {
+   "name": "Vinho de demonstração 06",
+   "category": "vinho-tinto",
+   "image": "/img/demo/moda.jpg",
+   "price_cents": 1500,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "featured",
+    "gift"
+   ],
+   "status": "sold_out"
+  },
+  {
+   "name": "Vinho de demonstração 07",
+   "category": "vinho-branco",
+   "image": "/img/demo/cab.jpg",
+   "price_cents": 1600,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "featured",
+    "staff",
+    "gift"
+   ],
+   "status": "in_stock"
+  },
+  {
+   "name": "Vinho de demonstração 08",
+   "category": "vinho-rose",
+   "image": "/img/demo/lag.jpg",
+   "price_cents": 1700,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "featured",
+    "staff"
+   ],
+   "status": "in_stock"
+  },
+  {
+   "name": "Vinho de demonstração 09",
+   "category": "vinho-do-porto",
+   "image": "/img/demo/jw.jpg",
+   "price_cents": 1800,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "staff"
+   ],
+   "status": "in_stock"
+  },
+  {
+   "name": "Vinho de demonstração 10",
+   "category": "destilados",
+   "image": "/img/demo/jw.jpg",
+   "price_cents": 1900,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "trending",
+    "staff"
+   ],
+   "status": "on_order"
+  },
+  {
+   "name": "Vinho de demonstração 11",
+   "category": "vinho-tinto",
+   "image": "/img/demo/moda.jpg",
+   "price_cents": 2000,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "trending"
+   ],
+   "status": "in_stock"
+  },
+  {
+   "name": "Vinho de demonstração 12",
+   "category": "vinho-branco",
+   "image": "/img/demo/cab.jpg",
+   "price_cents": 2100,
+   "description": "Produto de demonstração, a substituir pela lista de vinhos definitiva.",
+   "sections": [
+    "trending"
+   ],
+   "status": "sold_out"
+  }
+ ]
+}
