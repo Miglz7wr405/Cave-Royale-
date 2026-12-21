@@ -18,6 +18,7 @@ const Router = import.meta.env.MODE === 'preview' ? MemoryRouter : BrowserRouter
 const Admin = lazy(() => import('./admin/Admin.jsx'))
 
 initMotion()
+try { setTimeout(() => sessionStorage.removeItem('cr_retry'), 8000) } catch { /* sem armazenamento */ }
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Router>
