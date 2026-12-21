@@ -40,9 +40,9 @@ export default function Admin() {
 }
 
 function Login({ done }) {
-  const [err, setErr] = useState('')
-  const submit = async (e) => { e.preventDefault(); try { await api('POST', '/admin/login', { password: new FormData(e.currentTarget).get('password') }); done() } catch (x) { setErr(x.message) } }
-  return <div className="login"><Logo /><form onSubmit={submit}><input type="password" name="password" required autoFocus placeholder="Palavra-passe" aria-label="Palavra-passe" autoComplete="current-password" /><button className="btn">Entrar</button><p className="err" role="alert">{err}</p></form></div>
+  const [err, setErr] = useState(''), [show, setShow] = useState(false)
+  const submit = async (e) => { e.preventDefault(); setErr(''); try { await api('POST', '/admin/login', { password: new FormData(e.currentTarget).get('password').trim() }); done() } catch (x) { setErr(x.message) } }
+  return <div className="login"><Logo /><form onSubmit={submit}><div className="pw"><input type={show ? 'text' : 'password'} name="password" required autoFocus placeholder="Palavra-passe" aria-label="Palavra-passe" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} /><button type="button" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Esconder' : 'Mostrar'}</button></div><button className="btn">Entrar</button><p className="err" role="alert">{err}</p></form></div>
 }
 
 // Campo que grava ao sair ou com Enter, e repõe o valor se for inválido.

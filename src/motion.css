@@ -44,6 +44,8 @@ html[data-bar=hide] .bar:not(:focus-within){translate:0 -101%}html[data-bar=show
 .btn:hover::before,.banner:hover .btn::before,.buy:hover:not(:disabled)::before{transform:scaleX(1);transform-origin:left}
 .btn:hover{background:var(--tan)}.btn.dark:hover{background:var(--dark)}.btn.white:hover,.banner:hover .btn.white,.btn.line:hover,.buy:hover:not(:disabled){background:#fff}
 .intro .btn:hover{background:rgba(0,0,0,.45)}.pdp-buy .buy:hover:not(:disabled){background:var(--tan)}
+/* No toque, o :hover fica preso depois de carregar: os botões mantêm as cores normais. */
+@media(hover:none){.btn::before,.buy::before{content:none}.btn:hover{border-color:var(--tan)}.btn.dark:hover{border-color:var(--dark)}.btn.white:hover,.banner:hover .btn.white{border-color:#fff;color:var(--ink)}.btn.line:hover{color:var(--ink)}.buy:not(.ok):hover:not(:disabled){color:var(--ink);border-color:#555}.pdp-buy .buy:not(.ok):hover:not(:disabled){color:#fff;border-color:var(--tan)}.intro .btn:hover{border-color:rgba(255,255,255,.7)}}
 .btn:active,.buy:active:not(:disabled){scale:.97}
 .buy.ok,.buy.ok:hover:not(:disabled){background:#236b3f;border-color:#236b3f;color:#fff}.buy.ok::before{display:none}
 .more{border:0;background:linear-gradient(currentColor,currentColor) 0 100%/100% 1px no-repeat;padding-bottom:3px;transition:background-size .45s var(--ease)}.more:hover{background-size:35% 1px}
