@@ -11,4 +11,5 @@ export async function api(method, url, body) {
 }
 const fmt = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' })
 export const eur = (c) => fmt.format(c / 100)
+export const SECTIONS = { featured: 'Vinhos em destaque', trending: 'Mais procurados', staff: 'Escolhas da casa', gift: 'Ideias para oferecer', top: 'Os mais apreciados' }
 export const STATUS = { in_stock: 'Em stock', sold_out: 'Esgotado', on_order: 'Por encomenda' }

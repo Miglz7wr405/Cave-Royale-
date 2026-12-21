@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useStore } from '../store.jsx'
-import { STATUS } from '../api.js'
+import { api, STATUS } from '../api.js'
 import { BuyButton, Card, Icon, Price, Stars, Title } from '../ui.jsx'
 import { NotFound } from './Static.jsx'
 
@@ -14,9 +14,11 @@ export default function Product() {
 function View({ p }) {
   const { products, wish, toggleWish } = useStore()
   const [qty, setQty] = useState(1)
+  const [desc, setDesc] = useState('')
+  useEffect(() => { let on = true; api('GET', `/products/${p.slug}`).then((r) => on && setDesc(r.description)).catch(() => {}); return () => { on = false } }, [p.slug])
   const max = p.max_qty ?? 999, on = wish.includes(p.id)
   const rel = products.filter((x) => x.id !== p.id && x.category_id === p.category_id).slice(0, 5)
-  const facts = [['Produtor', p.producer], ['Região', p.region], ['Ano', p.year], ['Capacidade', p.volume], ['Categoria', p.category]].filter((f) => f[1])
+  const facts = [['Produtor', p.producer], ['Região', p.region], ['Ano', p.year], ['Capacidade', p.volume], ['Castas', p.grapes], ['Teor alcoólico', p.alcohol], ['Categoria', p.category]].filter((f) => f[1])
   return (
     <div className="wrap page">
       <p className="crumbs"><Link to="/">Início</Link> / <Link to="/loja">Loja</Link>{p.category && <> / <Link to={`/loja?categoria=${p.category_slug}`}>{p.category}</Link></>}</p>
@@ -32,7 +34,7 @@ function View({ p }) {
             {p.status !== 'sold_out' && <span className="qty"><button aria-label="Menos" disabled={qty <= 1} onClick={() => setQty(qty - 1)}>−</button><span>{qty}</span><button aria-label="Mais" disabled={qty >= max} onClick={() => setQty(qty + 1)}>+</button></span>}
             <BuyButton p={p} qty={qty} /><button className={`ico box ${on ? 'on' : ''}`} aria-pressed={on} aria-label="Favorito" onClick={() => toggleWish(p.id)}><Icon n="heart" /></button>
           </div>
-          {p.description && <p className="desc">{p.description}</p>}
+          {desc && <p className="desc">{desc}</p>}
           <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         </div>
       </div>

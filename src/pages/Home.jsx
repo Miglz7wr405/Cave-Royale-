@@ -46,9 +46,9 @@ const Banner = ({ cls, img, tag, tagc, k, title, sub, from, to = '/loja', btn })
   </Link>
 )
 
-const Row = ({ img, a, b, items }) => (
+const Row = ({ img, a, b, items, to }) => (
   <section className="wrap rowsec">
-    <div className="rowhead"><img src={img} alt="" loading="lazy" /><div><h2 className="title">{a}<br /><b>{b}</b></h2><Link to="/loja" className="more">Ver todos</Link></div></div>
+    <div className="rowhead"><img src={img} alt="" loading="lazy" /><div><h2 className="title">{a}<br /><b>{b}</b></h2><Link to={to} className="more">Ver todos</Link></div></div>
     <div className="cards four">{items.map((p) => <Card key={p.id} p={p} />)}</div>
   </section>
 )
@@ -63,9 +63,8 @@ const List = ({ a, b, items }) => (
 
 export default function Home() {
   const { products, categories, settings } = useStore()
-  const prices = products.map((p) => p.price_cents)
-  const min = prices.length ? Math.min(...prices) : null
-  const top = products.length ? [...prices].sort((a, b) => b - a)[Math.min(4, prices.length - 1)] : null
+  // "desde" mostra sempre o preço mais baixo da seleção para onde o banner leva.
+  const from = (key) => { const l = products.filter((p) => p[key]).map((p) => p.price_cents); return l.length ? Math.min(...l) : null }
   const feat = pick(products, 'featured', 8)
   return (
     <>
@@ -78,17 +77,17 @@ export default function Home() {
       </section>
 
       <section className="wrap featured">
-        <div className="feat-b" style={{ backgroundImage: 'url(/img/featured.jpg)' }}><span className="bk">Explorar</span><Title a="Vinhos em" b="destaque" /><p>{products.length} referências para entrega em todo o país.</p><Link to="/loja" className="btn">Ver mais</Link></div>
+        <div className="feat-b" style={{ backgroundImage: 'url(/img/featured.jpg)' }}><span className="bk">Explorar</span><Title a="Vinhos em" b="destaque" /><p>{products.length.toLocaleString('pt-PT')} referências para entrega em todo o país.</p><Link to="/loja" className="btn">Ver mais</Link></div>
         {feat.map((p) => <Card key={p.id} p={p} />)}
       </section>
 
       <section className="wrap offers">
         <Title a="Ofertas &" b="Destaques" />
         <div className="offers-g">
-          <Banner cls="o1" img="/img/exclusive.jpg" tag="Edição limitada" tagc="amber" title={<>Seleção<br />exclusiva</>} from={top} to="/loja?ordem=preco-desc" />
-          <Banner cls="o2" img="/img/winesale.jpg" tag="Esta semana" tagc="green" title="Vinhos" sub="Para todas as ocasiões" />
-          <Banner cls="o3" img="/img/craft.jpg" tag="Ultra premium" tagc="rust" title={<>Feitos com<br />paixão</>} from={min} btn />
-          <Banner cls="o4" img="/img/month.jpg" k="Destaques de hoje" title={<>Garrafas<br />do mês</>} from={min} btn />
+          <Banner cls="o1" img="/img/exclusive.jpg" tag="Edição limitada" tagc="amber" title={<>Seleção<br />exclusiva</>} from={from('top')} to="/loja?seccao=top" />
+          <Banner cls="o2" img="/img/winesale.jpg" tag="Esta semana" tagc="green" title="Vinhos" sub="Para todas as ocasiões" to="/loja?seccao=trending" />
+          <Banner cls="o3" img="/img/craft.jpg" tag="Ultra premium" tagc="rust" title={<>Feitos com<br />paixão</>} from={from('staff')} to="/loja?seccao=staff" btn />
+          <Banner cls="o4" img="/img/month.jpg" k="Destaques de hoje" title={<>Garrafas<br />do mês</>} from={from('featured')} to="/loja?seccao=featured" btn />
         </div>
       </section>
 
@@ -100,8 +99,8 @@ export default function Home() {
         <SketchBottle />
       </section>
 
-      <Row img="/img/trending.jpg" a="Mais" b="procurados" items={pick(products, 'trending', 4, 2)} />
-      <Row img="/img/staff.jpg" a="Escolhas" b="da casa" items={pick(products, 'staff', 4, 5)} />
+      <Row img="/img/trending.jpg" a="Mais" b="procurados" to="/loja?seccao=trending" items={pick(products, 'trending', 4, 2)} />
+      <Row img="/img/staff.jpg" a="Escolhas" b="da casa" to="/loja?seccao=staff" items={pick(products, 'staff', 4, 5)} />
 
       <section className="wrap says">
         <span className="kick">Testemunhos</span><Title a="O que dizem" b="os clientes" />
@@ -113,11 +112,11 @@ export default function Home() {
       <section className="cream"><div className="wrap duo">
         <List a="Ideias para" b="oferecer" items={pick(products, 'gift', 4, 1)} />
         <List a="Os mais" b="apreciados" items={pick(products, 'top', 4, 6)} />
-        <Banner cls="o5" img="/img/drink.jpg" tag="Novidades" tagc="red" title={<>Venha brindar<br />connosco</>} btn />
+        <Banner cls="o5" img="/img/drink.jpg" tag="Novidades" tagc="red" title={<>Venha brindar<br />connosco</>} to="/loja?seccao=gift" btn />
       </div></section>
 
       <section className="wrap tiles" aria-label="Categorias">
-        {categories.slice(0, 5).map((c, i) => <Link key={c.id} to={`/loja?categoria=${c.slug}`} style={{ backgroundImage: `url(${c.image})` }}><small className={`tc${i}`}>{products.filter((p) => p.category_id === c.id).length} vinhos</small><b>{c.name}</b></Link>)}
+        {categories.slice(0, 5).map((c, i) => <Link key={c.id} to={`/loja?categoria=${c.slug}`} style={{ backgroundImage: `url(${c.image})` }}><small className={`tc${i}`}>{products.filter((p) => p.category_id === c.id).length} garrafas</small><b>{c.name}</b></Link>)}
       </section>
 
       <section className="wrap trio">

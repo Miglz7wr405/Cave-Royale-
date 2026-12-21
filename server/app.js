@@ -1,4 +1,5 @@
 import express from 'express'
+import compression from 'compression'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -40,6 +41,7 @@ export function createApp({ db, dataDir, adminPassword, secret, secure = false }
   const app = express()
   app.disable('x-powered-by')
   if (secure) app.set('trust proxy', 1)
+  app.use(compression())
   const uploads = path.join(dataDir, 'uploads')
   fs.mkdirSync(uploads, { recursive: true })
   app.use('/uploads', express.static(uploads, { maxAge: '30d', immutable: true }))
@@ -77,9 +79,16 @@ export function createApp({ db, dataDir, adminPassword, secret, secure = false }
   const pub = ({ stock_qty, active, created_at, ...p }) => ({ ...p, max_qty: p.status === 'in_stock' ? stock_qty : null })
 
   api.get('/store', (_req, res) => {
-    const products = db.prepare(`${SELECT} WHERE p.active = 1 ORDER BY p.sort, p.id`).all().map(pub)
+    const products = db.prepare(`${SELECT} WHERE p.active = 1 ORDER BY p.sort, p.id`).all().map(({ description, ...p }) => pub(p))
     const categories = db.prepare('SELECT * FROM categories ORDER BY sort, id').all()
     res.json({ products, categories, settings: getSettings(db) })
+  })
+
+  // As descrições vão à parte para a lista da loja continuar leve.
+  api.get('/products/:slug', (req, res) => {
+    const p = db.prepare(`${SELECT} WHERE p.active = 1 AND p.slug = ?`).get(req.params.slug)
+    if (!p) throw bad('Vinho não encontrado.', 404)
+    res.json(pub(p))
   })
 
   api.post('/orders', limiter(20, 10 * 60_000), (req, res) => {
@@ -154,7 +163,7 @@ export function createApp({ db, dataDir, adminPassword, secret, secure = false }
   function clean(b) {
     const o = {}
     if ('name' in b && !(o.name = str(b.name))) throw bad('Indique o nome do vinho.')
-    for (const k of ['producer', 'region', 'year', 'volume']) if (k in b) o[k] = str(b[k])
+    for (const k of ['producer', 'region', 'year', 'volume', 'grapes', 'alcohol']) if (k in b) o[k] = str(b[k])
     if ('description' in b) o.description = str(b.description, 5000)
     if ('image' in b) {
       o.image = str(b.image, 500)

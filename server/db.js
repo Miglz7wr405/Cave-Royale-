@@ -14,7 +14,7 @@ export const DEFAULT_SETTINGS = {
   shipping_cents: 500,
   free_shipping_from_cents: 5000,
   intro_enabled: 1,
-  intro_video: '',
+  intro_video: '/media/intro.mp4',
 }
 
 export const slugify = (s) =>
@@ -38,6 +38,7 @@ export function openDb(file) {
       description TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '',
       price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
       old_price_cents INTEGER,
+      grapes TEXT NOT NULL DEFAULT '', alcohol TEXT NOT NULL DEFAULT '',
       rating REAL,
       status TEXT NOT NULL DEFAULT 'in_stock' CHECK (status IN ('in_stock','sold_out','on_order')),
       stock_qty INTEGER,
@@ -96,11 +97,11 @@ export function loadCatalog(db, catalog, { replace = false } = {}) {
         ON CONFLICT(slug) DO UPDATE SET name=excluded.name, image=excluded.image, sort=excluded.sort`).run(c.slug, c.name, c.image || '', i)
       ids[c.slug] = db.prepare('SELECT id FROM categories WHERE slug=?').get(c.slug).id
     })
-    const cols = ['slug', 'name', 'category_id', 'producer', 'region', 'year', 'volume', 'description', 'image',
+    const cols = ['slug', 'name', 'category_id', 'producer', 'region', 'year', 'volume', 'grapes', 'alcohol', 'description', 'image',
       'price_cents', 'old_price_cents', 'rating', 'status', 'stock_qty', 'active', ...SECTIONS, 'sort']
     const ins = db.prepare(`INSERT INTO products (${cols}) VALUES (${cols.map(() => '?')})`)
     catalog.products.forEach((p, i) => {
-      const row = { producer: '', region: '', year: '', volume: '', description: '', image: '', old_price_cents: null,
+      const row = { producer: '', region: '', year: '', volume: '', grapes: '', alcohol: '', description: '', image: '', old_price_cents: null,
         rating: null, status: 'in_stock', stock_qty: null, active: 1, ...p, sort: i,
         slug: uniqueSlug(db, p.name), category_id: ids[p.category] ?? null }
       for (const s of SECTIONS) row[s] = p.sections?.includes(s) ? 1 : 0

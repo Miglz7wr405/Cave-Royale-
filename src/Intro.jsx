@@ -30,7 +30,6 @@ export default function Intro() {
   if (state === 'off') return null
   return (
     <div className={`intro ${state}`} role="dialog" aria-label="Vídeo de entrada">
-      <video className="intro-bg" src={settings.intro_video} muted playsInline autoPlay aria-hidden="true" />
       <video ref={video} src={settings.intro_video} muted playsInline preload="auto" onEnded={end} onError={end} />
       <Logo />
       <button className="btn line" onClick={end} autoFocus>Entrar na loja</button>

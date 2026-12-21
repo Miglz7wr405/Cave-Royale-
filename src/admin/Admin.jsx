@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Route, Routes } from 'react-router-dom'
-import { api, eur, STATUS } from '../api.js'
+import { api, eur, SECTIONS, STATUS } from '../api.js'
 import { Logo } from '../ui.jsx'
 import './admin.css'
 
-const SECTIONS = { featured: 'Vinhos em destaque', trending: 'Mais procurados', staff: 'Escolhas da casa', gift: 'Ideias para oferecer', top: 'Os mais apreciados' }
 const toEuro = (c) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','))
 function toCents(v) {
   const s = String(v).trim().replace(/[€\s]/g, '')
@@ -54,13 +53,14 @@ function Quick({ label, value, save, ...r }) {
 }
 
 function Wines({ run }) {
-  const [list, setList] = useState(null), [cats, setCats] = useState([]), [q, setQ] = useState(''), [cat, setCat] = useState(''), [f, setF] = useState(''), [edit, setEdit] = useState(null)
+  const [list, setList] = useState(null), [cats, setCats] = useState([]), [q, setQ] = useState(''), [cat, setCat] = useState(''), [f, setF] = useState(''), [edit, setEdit] = useState(null), [n, setN] = useState(50)
+  useEffect(() => setN(50), [q, cat, f])
   useEffect(() => { run(() => Promise.all([api('GET', '/admin/products'), api('GET', '/store')])).then((r) => { if (r) { setList(r[0]); setCats(r[1].categories) } }) }, [run])
   if (!list) return null
   const patch = async (p, make, msg = 'Guardado') => {
-    const n = await run(async () => api('PATCH', `/admin/products/${p.id}`, typeof make === 'function' ? make() : make), msg)
-    if (n) setList((l) => l.map((x) => (x.id === n.id ? n : x)))
-    return n
+    const r = await run(async () => api('PATCH', `/admin/products/${p.id}`, typeof make === 'function' ? make() : make), msg)
+    if (r) setList((l) => l.map((x) => (x.id === r.id ? r : x)))
+    return r
   }
   const test = { '': () => true, in_stock: (p) => p.active && p.status === 'in_stock', sold_out: (p) => p.active && p.status === 'sold_out', on_order: (p) => p.active && p.status === 'on_order', off: (p) => !p.active }
   const shown = list.filter((p) => test[f](p) && (!cat || String(p.category_id) === cat) && `${p.name} ${p.producer} ${p.region}`.toLowerCase().includes(q.toLowerCase()))
@@ -71,7 +71,7 @@ function Wines({ run }) {
         <button className="btn" onClick={() => setEdit({})}>Novo vinho</button></div>
       <div className="stats">{[['in_stock', 'Em stock'], ['sold_out', 'Esgotados'], ['on_order', 'Por encomenda'], ['off', 'Desativados']].map(([k, l]) => <button key={k} aria-pressed={f === k} onClick={() => setF(f === k ? '' : k)}><b>{list.filter(test[k]).length}</b><span>{l}</span></button>)}</div>
       {!shown.length && <p className="empty">Nenhum vinho encontrado.</p>}
-      {shown.map((p) => (
+      {shown.slice(0, n).map((p) => (
         <div className={`arow ${p.active ? '' : 'off'}`} key={p.id}>
           {p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="noimg" />}
           <div className="an"><b>{p.name}</b><small>{p.category || 'Sem categoria'}</small></div>
@@ -82,6 +82,7 @@ function Wines({ run }) {
           <button className="link" onClick={() => setEdit(p)}>Editar</button>
         </div>
       ))}
+      {shown.length > n && <p style={{ textAlign: 'center', marginTop: 20 }}><button className="btn line" onClick={() => setN(n + 50)}>Mostrar mais ({shown.length - n})</button></p>}
       {edit && <Editor p={edit} cats={cats} run={run} close={() => setEdit(null)} saved={(n) => { setList((l) => (l.some((x) => x.id === n.id) ? l.map((x) => (x.id === n.id ? n : x)) : [...l, n])); setEdit(null) }} removed={(id) => { setList((l) => l.filter((x) => x.id !== id)); setEdit(null) }} />}
     </>
   )
@@ -96,7 +97,7 @@ function Editor({ p, cats, run, close, saved, removed }) {
     const f = new FormData(e.currentTarget)
     const n = await run(async () => {
       const b = { image: img }
-      for (const k of ['name', 'producer', 'region', 'year', 'volume', 'description', 'status']) b[k] = f.get(k)
+      for (const k of ['name', 'producer', 'region', 'year', 'volume', 'grapes', 'alcohol', 'description', 'status']) b[k] = f.get(k)
       b.price_cents = toCents(f.get('price')); b.old_price_cents = toCents(f.get('old'))
       if (b.price_cents == null) throw new Error('Indique o preço.')
       b.stock_qty = f.get('qty') === '' ? null : Number(f.get('qty')); b.rating = f.get('rating') === '' ? null : Number(f.get('rating')); b.category_id = f.get('cat') ? Number(f.get('cat')) : null
@@ -113,7 +114,7 @@ function Editor({ p, cats, run, close, saved, removed }) {
         {T('Nome', 'name', p.name, { required: true })}<label className="f">Categoria<select name="cat" defaultValue={p.category_id ?? ''}><option value="">Sem categoria</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         {T('Preço (€)', 'price', toEuro(p.price_cents), { required: true, inputMode: 'decimal' })}{T('Preço anterior (€), se estiver em promoção', 'old', toEuro(p.old_price_cents), { inputMode: 'decimal' })}
         <label className="f">Disponibilidade<select name="status" defaultValue={p.status || 'in_stock'}>{Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>{T('Unidades (vazio = não controlar)', 'qty', p.stock_qty, { type: 'number', min: 0, step: 1 })}
-        {T('Produtor', 'producer', p.producer)}{T('Região', 'region', p.region)}{T('Ano', 'year', p.year)}{T('Capacidade', 'volume', p.volume)}
+        {T('Produtor', 'producer', p.producer)}{T('Região', 'region', p.region)}{T('Ano', 'year', p.year)}{T('Capacidade', 'volume', p.volume)}{T('Castas', 'grapes', p.grapes)}{T('Teor alcoólico', 'alcohol', p.alcohol)}
         {T('Avaliação de 0 a 5 (vazio = sem avaliações)', 'rating', p.rating, { type: 'number', min: 0, max: 5, step: 0.1 })}
         <label className="f w">Descrição<textarea name="description" rows="4" defaultValue={p.description} /></label>
         <fieldset className="w"><legend>Onde aparece</legend><div className="chk"><label className="r"><input type="checkbox" name="active" defaultChecked={p.id ? !!p.active : true} />Ativo na loja</label>{Object.entries(SECTIONS).map(([k, l]) => <label className="r" key={k}><input type="checkbox" name={k} defaultChecked={!!p[k]} />{l}</label>)}</div></fieldset>
