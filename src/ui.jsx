@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from './store.jsx'
 import { eur, STATUS } from './api.js'
+import { flyToCart, full } from './motion.js'
 
 const P = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
@@ -44,9 +46,12 @@ export const Price = ({ p }) => (
 export const Title = ({ a, b, as: T = 'h2', className = '' }) => <T className={`title ${className}`}>{a} <b>{b}</b></T>
 
 export const BuyButton = ({ p, className = '', qty = 1 }) => {
-  const { add } = useStore()
+  const { add, setDrawer } = useStore()
+  const [ok, setOk] = useState(false)
+  useEffect(() => { if (ok) { const t = setTimeout(() => setOk(false), 1600); return () => clearTimeout(t) } }, [ok])
+  const click = async (e) => { add(p, qty); setOk(true); await flyToCart(e.currentTarget); setDrawer(true) }
   if (p.status === 'sold_out') return <button className={`buy ${className}`} disabled>Esgotado</button>
-  return <button className={`buy ${className}`} onClick={() => add(p, qty)}>{p.status === 'on_order' ? 'Encomendar' : 'Adicionar'}</button>
+  return <button className={`buy ${ok ? 'ok' : ''} ${className}`} onClick={click}>{ok ? 'Adicionado ✓' : p.status === 'on_order' ? 'Encomendar' : 'Adicionar'}</button>
 }
 
 export function Card({ p }) {
@@ -66,4 +71,24 @@ export function Card({ p }) {
       <BuyButton p={p} />
     </article>
   )
+}
+
+/** Número que conta até ao valor quando aparece no ecrã. */
+export function Count({ to }) {
+  const ref = useRef(null), [n, set] = useState(to)
+  useEffect(() => {
+    set(to)
+    if (!full()) return
+    let raf
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return
+      io.disconnect()
+      const t0 = performance.now() + 300
+      const step = (t) => { const k = Math.min(1, Math.max(0, (t - t0) / 1500)); set(Math.round(to * (1 - (1 - k) ** 4))); if (k < 1) raf = requestAnimationFrame(step) }
+      raf = requestAnimationFrame(step)
+    })
+    io.observe(ref.current)
+    return () => { io.disconnect(); cancelAnimationFrame(raf) }
+  }, [to])
+  return <span ref={ref} style={{ fontVariantNumeric: 'tabular-nums' }}>{n.toLocaleString('pt-PT')}</span>
 }

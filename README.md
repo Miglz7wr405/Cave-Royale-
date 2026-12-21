@@ -20,6 +20,10 @@ As fotografias e vídeos enviados na administração ficam na base de dados (má
 - `npm test`: testes do servidor.
 - `npm run seed`: **substitui todos os vinhos** pelos de `server/catalog.json`. Na primeira execução o catálogo é carregado sozinho.
 
+## Animações
+
+`src/motion.js` e `src/motion.css`. Quem tem "reduzir movimento" ligado no aparelho vê o vídeo de entrada e aparecimentos suaves, sem deslocações. Muda-se no rodapé, ou com `?animacoes=1` (tudo ligado) e `?animacoes=0` no endereço.
+
 ## Antes de publicar
 
 - [ ] Trocar o catálogo provisório pela lista de vinhos definitiva

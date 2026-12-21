@@ -6,9 +6,10 @@
     <title>Cave Royal — Garrafeira online</title>
     <meta name="description" content="Cave Royal, garrafeira online de vinhos exclusivos com entrega em Portugal." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>document.documentElement.dataset.load = location.pathname === '/' ? 'dark' : 'light'</script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="load"><span class="logo"><span class="logo-name">CAVE<svg viewBox="0 0 10 34" class="logo-bottle"><path d="M3.300 0h3.400v9C6.700 12 10 13 10 18v16H0V18c0-5 3.300-6 3.300-9z" /></svg>ROYAL</span><span class="logo-tag">GARRAFEIRA ONLINE</span></span></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -4,6 +4,8 @@ import { BrowserRouter, MemoryRouter, Routes, Route } from 'react-router-dom'
 import '@fontsource-variable/sora'
 import '@fontsource-variable/big-shoulders-display'
 import './styles.css'
+import './motion.css'
+import { initMotion } from './motion.js'
 import { StoreProvider } from './store.jsx'
 import Layout from './Layout.jsx'
 import Home from './pages/Home.jsx'
@@ -15,6 +17,7 @@ import { About, Blog, Article, Contact, Wishlist, Shipping, Terms, NotFound } fr
 const Router = import.meta.env.MODE === 'preview' ? MemoryRouter : BrowserRouter
 const Admin = lazy(() => import('./admin/Admin.jsx'))
 
+initMotion()
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Router>

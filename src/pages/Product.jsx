@@ -14,6 +14,7 @@ export default function Product() {
 function View({ p }) {
   const { products, wish, toggleWish } = useStore()
   const [qty, setQty] = useState(1)
+  const [zoom, setZoom] = useState(false)
   const [desc, setDesc] = useState('')
   useEffect(() => { let on = true; api('GET', `/products/${p.slug}`).then((r) => on && setDesc(r.description)).catch(() => {}); return () => { on = false } }, [p.slug])
   const max = p.max_qty ?? 999, on = wish.includes(p.id)
@@ -22,8 +23,8 @@ function View({ p }) {
   return (
     <div className="wrap page">
       <p className="crumbs"><Link to="/">Início</Link> / <Link to="/loja">Loja</Link>{p.category && <> / <Link to={`/loja?categoria=${p.category_slug}`}>{p.category}</Link></>}</p>
-      <div className="pdp">
-        <div className="pdp-img"><img src={p.image} alt={p.name} /></div>
+      <div className="pdp" data-slug={p.slug}>
+        <div className={`pdp-img ${zoom ? 'zoom' : ''}`} onClick={() => setZoom(!zoom)} onPointerLeave={() => setZoom(false)}><img src={p.image} alt={p.name} /></div>
         <div>
           <span className="cat">{p.category}</span><h1>{p.name}</h1><Stars value={p.rating} />
           <div className="pdp-price"><Price p={p} /></div>

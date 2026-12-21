@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api } from './api.js'
+import { Logo } from './ui.jsx'
 
 const Ctx = createContext(null)
 export const useStore = () => useContext(Ctx)
@@ -38,7 +39,7 @@ export function StoreProvider({ children }) {
       count: lines.reduce((t, l) => t + l.qty, 0),
       wish: wish.filter((id) => byId.has(id)),
       drawer, setDrawer, reload,
-      add: (p, qty = 1) => { setCart((c) => ({ ...c, [p.id]: Math.min((c[p.id] || 0) + qty, p.max_qty ?? 999) })); setDrawer(true) },
+      add: (p, qty = 1) => { setCart((c) => ({ ...c, [p.id]: Math.min((c[p.id] || 0) + qty, p.max_qty ?? 999) })) },
       setQty: (id, qty) => setCart((c) => { const n = { ...c }; if (qty > 0) n[id] = qty; else delete n[id]; return n }),
       clear: () => setCart({}),
       toggleWish: (id) => setWish((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id])),
@@ -46,6 +47,6 @@ export function StoreProvider({ children }) {
   }, [data, cart, wish, drawer, reload, setCart, setWish])
 
   if (error && !data) return <div className="center-msg"><p>{error}</p><button className="btn" onClick={reload}>Tentar novamente</button></div>
-  if (!value) return <div className="center-msg" aria-busy="true" />
+  if (!value) return <div className="load" aria-busy="true"><Logo /></div>
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
