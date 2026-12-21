@@ -88,10 +88,20 @@ function Wines({ run }) {
   )
 }
 
+// Reduz a fotografia antes de a enviar: as do telemóvel passam facilmente dos 4 MB aceites.
+async function shrink(file) {
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error('Não foi possível abrir a imagem. Use JPG, PNG ou WebP.') })
+  const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height)
+  // O Safari antigo não cria WebP e devolve PNG, que também é aceite.
+  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Não foi possível preparar a imagem.'))), 'image/webp', 0.88))
+}
+
 function Editor({ p, cats, run, close, saved, removed }) {
   const ref = useRef(null), [img, setImg] = useState(p.image || ''), [busy, setBusy] = useState(false)
   useEffect(() => { ref.current.showModal() }, [])
-  const upload = async (e) => { const file = e.target.files[0]; if (!file) return; setBusy(true); const r = await run(async () => { const u = await api('POST', '/admin/upload', file); if (u.kind !== 'image') throw new Error('Escolha uma imagem.'); return u }); setBusy(false); if (r) setImg(r.url) }
+  const upload = async (e) => { const file = e.target.files[0]; if (!file) return; setBusy(true); const r = await run(async () => { const u = await api('POST', '/admin/upload', await shrink(file)); if (u.kind !== 'image') throw new Error('Escolha uma imagem.'); return u }); setBusy(false); if (r) setImg(r.url) }
   const submit = async (e) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
@@ -150,9 +160,9 @@ function Settings({ run }) {
   if (!s) return null
   const save = (b) => run(async () => api('PUT', '/admin/settings', typeof b === 'function' ? b() : b), 'Definições guardadas').then((r) => r && set(r))
   const submit = (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); save(() => ({ announcement: f.get('announcement'), phone: f.get('phone'), email: f.get('email'), address: f.get('address'), shipping_cents: toCents(f.get('ship')) ?? 0, free_shipping_from_cents: toCents(f.get('free')) ?? 0 })) }
-  const video = async (e) => { const file = e.target.files[0]; if (!file) return; setBusy(true); const u = await run(async () => { const r = await api('POST', '/admin/upload', file); if (r.kind !== 'video') throw new Error('Escolha um vídeo MP4 ou WebM.'); return r }); if (u) await save({ intro_video: u.url, intro_enabled: 1 }); setBusy(false) }
+  const video = async (e) => { const file = e.target.files[0]; if (!file) return; setBusy(true); const u = await run(async () => { if (file.size > 4e6) throw new Error('O vídeo tem de ter menos de 4 MB.'); const r = await api('POST', '/admin/upload', file); if (r.kind !== 'video') throw new Error('Escolha um vídeo MP4 ou WebM.'); return r }); if (u) await save({ intro_video: u.url, intro_enabled: 1 }); setBusy(false) }
   const T = (l, n, v, c = '') => <label className={`f ${c}`}>{l}<input name={n} defaultValue={v} /></label>
   return <><div className="adm-head"><h1>Definições</h1></div>
     <form className="panel" onSubmit={submit}><h2>Loja</h2><div className="fields">{T('Aviso no topo (*texto* fica a dourado)', 'announcement', s.announcement, 'w')}{T('Telefone', 'phone', s.phone)}{T('Email', 'email', s.email)}{T('Morada', 'address', s.address, 'w')}{T('Custo de envio (€)', 'ship', toEuro(s.shipping_cents))}{T('Envio grátis a partir de (€)', 'free', toEuro(s.free_shipping_from_cents))}</div><p style={{ marginTop: 20 }}><button className="btn">Guardar</button></p></form>
-    <section className="panel"><h2>Vídeo de entrada</h2><button className="sw" role="switch" aria-checked={!!s.intro_enabled} onClick={() => save({ intro_enabled: s.intro_enabled ? 0 : 1 })}>Mostrar o vídeo ao entrar no site</button>{s.intro_video ? <video src={s.intro_video} controls muted playsInline /> : <p className="muted">Ainda não há vídeo.</p>}<label className="f">Trocar vídeo (MP4 ou WebM)<input type="file" accept="video/mp4,video/webm" disabled={busy} onChange={video} /></label></section></>
+    <section className="panel"><h2>Vídeo de entrada</h2><button className="sw" role="switch" aria-checked={!!s.intro_enabled} onClick={() => save({ intro_enabled: s.intro_enabled ? 0 : 1 })}>Mostrar o vídeo ao entrar no site</button>{s.intro_video ? <video src={s.intro_video} controls muted playsInline /> : <p className="muted">Ainda não há vídeo.</p>}<label className="f">Trocar vídeo (MP4 ou WebM, até 4 MB)<input type="file" accept="video/mp4,video/webm" disabled={busy} onChange={video} /></label></section></>
 }

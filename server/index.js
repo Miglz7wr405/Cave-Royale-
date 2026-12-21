@@ -2,7 +2,7 @@ import express from 'express'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { openDb, loadCatalog } from './db.js'
+import { openPostgres, openLocal, prepare, sessionKey } from './db.js'
 import { createApp } from './app.js'
 
 const root = path.resolve(import.meta.dirname, '..')
@@ -11,12 +11,9 @@ const dev = process.argv.includes('--dev')
 const dataDir = path.resolve(root, process.env.DATA_DIR || 'data')
 const port = Number(process.env.PORT) || 3000
 
-const db = openDb(path.join(dataDir, 'cave-royal.db'))
-if (!db.prepare('SELECT 1 FROM products LIMIT 1').get() && !db.prepare('SELECT 1 FROM categories LIMIT 1').get())
-  console.log('Catálogo inicial carregado:', loadCatalog(db, JSON.parse(fs.readFileSync(path.join(root, 'server/catalog.json'), 'utf8'))), 'vinhos')
-
-const secretFile = path.join(dataDir, 'session.key')
-if (!fs.existsSync(secretFile)) fs.writeFileSync(secretFile, crypto.randomBytes(32).toString('hex'), { mode: 0o600 })
+const db = process.env.DATABASE_URL ? await openPostgres(process.env.DATABASE_URL) : await openLocal(path.join(dataDir, 'pg'))
+const loaded = await prepare(db, () => JSON.parse(fs.readFileSync(path.join(root, 'server/catalog.json'), 'utf8')))
+if (loaded) console.log('Catálogo inicial carregado:', loaded, 'vinhos')
 
 let adminPassword = process.env.ADMIN_PASSWORD
 if (!adminPassword) {
@@ -24,7 +21,7 @@ if (!adminPassword) {
   console.log(`ADMIN_PASSWORD não definida. Palavra-passe temporária desta sessão: ${adminPassword}`)
 }
 
-const app = createApp({ db, dataDir, adminPassword, secret: fs.readFileSync(secretFile, 'utf8'), secure: process.env.NODE_ENV === 'production' })
+const app = createApp({ db, adminPassword, secret: await sessionKey(db), secure: process.env.NODE_ENV === 'production' })
 
 if (dev) {
   const { createServer } = await import('vite')
@@ -36,4 +33,5 @@ if (dev) {
   app.use(express.static(dist))
   app.use((_req, res) => res.sendFile(path.join(dist, 'index.html')))
 }
-app.listen(port, () => console.log(`Cave Royal em http://localhost:${port}  ·  administração em /admin`))
+const server = app.listen(port, () => console.log(`Cave Royal em http://localhost:${port}  ·  administração em /admin`))
+for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { server.close(); server.closeAllConnections(); db.close().finally(() => process.exit(0)) })

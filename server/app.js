@@ -1,9 +1,7 @@
 import express from 'express'
 import compression from 'compression'
 import crypto from 'node:crypto'
-import fs from 'node:fs'
-import path from 'node:path'
-import { STATUSES, SECTIONS, ORDER_STATUSES, DEFAULT_SETTINGS, getSettings, uniqueSlug, tx } from './db.js'
+import { STATUSES, SECTIONS, ORDER_STATUSES, DEFAULT_SETTINGS, getSettings, uniqueSlug } from './db.js'
 
 const PAYMENTS = ['mbway', 'transferencia', 'entrega']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -37,14 +35,26 @@ function sniff(b) {
   return null
 }
 
-export function createApp({ db, dataDir, adminPassword, secret, secure = false }) {
+export function createApp({ db, adminPassword, secret, secure = false }) {
   const app = express()
   app.disable('x-powered-by')
   if (secure) app.set('trust proxy', 1)
   app.use(compression())
-  const uploads = path.join(dataDir, 'uploads')
-  fs.mkdirSync(uploads, { recursive: true })
-  app.use('/uploads', express.static(uploads, { maxAge: '30d', immutable: true }))
+  // Os ficheiros enviados vivem na base de dados, porque o alojamento pode não ter disco permanente.
+  app.get('/uploads/:name', async (req, res, next) => {
+    const [f] = await db.q('SELECT type, data FROM files WHERE name = $1', [req.params.name])
+    if (!f) return next(bad('Não encontrado.', 404))
+    const data = Buffer.from(f.data)
+    res.set({ 'content-type': f.type, 'cache-control': 'public, max-age=2592000, immutable', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes' })
+    // O Safari só reproduz vídeo se o servidor responder a pedidos parciais.
+    const range = req.range(data.length)
+    if (range === -1) return res.status(416).set('content-range', `bytes */${data.length}`).end()
+    if (Array.isArray(range) && range.type === 'bytes' && range.length === 1) {
+      const { start, end } = range[0]
+      return res.status(206).set('content-range', `bytes ${start}-${end}/${data.length}`).end(data.subarray(start, end + 1))
+    }
+    res.end(data)
+  })
   const api = express.Router()
   app.use('/api', api)
   api.use(express.json({ limit: '200kb' }))
@@ -78,20 +88,23 @@ export function createApp({ db, dataDir, adminPassword, secret, secure = false }
   // A quantidade exata em armazém é informação interna.
   const pub = ({ stock_qty, active, created_at, ...p }) => ({ ...p, max_qty: p.status === 'in_stock' ? stock_qty : null })
 
-  api.get('/store', (_req, res) => {
-    const products = db.prepare(`${SELECT} WHERE p.active = 1 ORDER BY p.sort, p.id`).all().map(({ description, ...p }) => pub(p))
-    const categories = db.prepare('SELECT * FROM categories ORDER BY sort, id').all()
-    res.json({ products, categories, settings: getSettings(db) })
+  api.get('/store', async (_req, res) => {
+    const [products, categories, settings] = await Promise.all([
+      db.q(`${SELECT} WHERE p.active = 1 ORDER BY p.sort, p.id`),
+      db.q('SELECT * FROM categories ORDER BY sort, id'),
+      getSettings(db),
+    ])
+    res.json({ products: products.map(({ description, ...p }) => pub(p)), categories, settings })
   })
 
   // As descrições vão à parte para a lista da loja continuar leve.
-  api.get('/products/:slug', (req, res) => {
-    const p = db.prepare(`${SELECT} WHERE p.active = 1 AND p.slug = ?`).get(req.params.slug)
+  api.get('/products/:slug', async (req, res) => {
+    const [p] = await db.q(`${SELECT} WHERE p.active = 1 AND p.slug = $1`, [req.params.slug])
     if (!p) throw bad('Vinho não encontrado.', 404)
     res.json(pub(p))
   })
 
-  api.post('/orders', limiter(20, 10 * 60_000), (req, res) => {
+  api.post('/orders', limiter(20, 10 * 60_000), async (req, res) => {
     const b = req.body ?? {}
     const c = {}
     for (const [k, label] of [['name', 'o nome'], ['phone', 'o telefone'], ['address', 'a morada'], ['city', 'a localidade']])
@@ -108,59 +121,61 @@ export function createApp({ db, dataDir, adminPassword, secret, secure = false }
     const wanted = new Map()
     for (const it of b.items) {
       const qty = Number(it?.qty), id = Number(it?.id)
-      if (!Number.isInteger(id) || !Number.isInteger(qty) || qty < 1 || qty > 999) throw bad('Quantidade inválida.')
+      if (!Number.isInteger(id) || Math.abs(id) >= 2 ** 31 || !Number.isInteger(qty) || qty < 1 || qty > 999) throw bad('Quantidade inválida.')
       wanted.set(id, (wanted.get(id) || 0) + qty)
     }
-    const order = tx(db, () => {
+    const order = await db.tx(async (d) => {
       const lines = []
-      for (const [id, qty] of wanted) {
-        const p = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1').get(id)
+      // Sempre pela mesma ordem, para duas encomendas simultâneas não ficarem à espera uma da outra.
+      for (const [id, qty] of [...wanted].sort((x, y) => x[0] - y[0])) {
+        const [p] = await d.q('SELECT * FROM products WHERE id = $1 AND active = 1 FOR UPDATE', [id])
         if (!p) throw bad('Um dos vinhos do carrinho já não está disponível.', 409)
         if (p.status === 'sold_out') throw bad(`"${p.name}" está esgotado.`, 409)
         const tracked = p.status === 'in_stock' && p.stock_qty !== null
         if (tracked && p.stock_qty < qty) throw bad(`Só temos ${p.stock_qty} unidade(s) de "${p.name}".`, 409)
-        if (tracked) db.prepare(`UPDATE products SET stock_qty = stock_qty - ?1,
-          status = CASE WHEN stock_qty - ?1 <= 0 THEN 'sold_out' ELSE status END WHERE id = ?2`).run(qty, id)
+        if (tracked) await d.q(`UPDATE products SET stock_qty = stock_qty - $1::int,
+          status = CASE WHEN stock_qty - $1::int <= 0 THEN 'sold_out' ELSE status END WHERE id = $2`, [qty, id])
         lines.push({ p, qty, tracked })
       }
-      const s = getSettings(db)
+      const s = await getSettings(d)
       const subtotal = lines.reduce((t, l) => t + l.p.price_cents * l.qty, 0)
       const shipping = subtotal >= s.free_shipping_from_cents ? 0 : s.shipping_cents
       const code = 'CR-' + crypto.randomBytes(4).toString('hex').toUpperCase()
-      const { lastInsertRowid } = db.prepare(`INSERT INTO orders
+      const [{ id: orderId }] = await d.q(`INSERT INTO orders
         (code,name,email,phone,address,postal,city,nif,notes,payment,subtotal_cents,shipping_cents,total_cents)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(code, c.name, c.email, c.phone, c.address, c.postal, c.city, c.nif,
-        str(b.notes, 1000), b.payment, subtotal, shipping, subtotal + shipping)
-      for (const l of lines) db.prepare(`INSERT INTO order_items (order_id,product_id,name,price_cents,qty,on_order,tracked)
-        VALUES (?,?,?,?,?,?,?)`).run(lastInsertRowid, l.p.id, l.p.name, l.p.price_cents, l.qty, l.p.status === 'on_order' ? 1 : 0, l.tracked ? 1 : 0)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`, [code, c.name, c.email, c.phone, c.address, c.postal, c.city, c.nif,
+        str(b.notes, 1000), b.payment, subtotal, shipping, subtotal + shipping])
+      for (const l of lines) await d.q(`INSERT INTO order_items (order_id,product_id,name,price_cents,qty,on_order,tracked)
+        VALUES ($1,$2,$3,$4,$5,$6,$7)`, [orderId, l.p.id, l.p.name, l.p.price_cents, l.qty, l.p.status === 'on_order' ? 1 : 0, l.tracked ? 1 : 0])
       return { code, subtotal_cents: subtotal, shipping_cents: shipping, total_cents: subtotal + shipping, payment: b.payment,
         items: lines.map((l) => ({ name: l.p.name, qty: l.qty, price_cents: l.p.price_cents, on_order: l.p.status === 'on_order' })) }
     })
     res.status(201).json(order)
   })
 
-  api.post('/messages', limiter(10, 10 * 60_000), (req, res) => {
+  api.post('/messages', limiter(10, 10 * 60_000), async (req, res) => {
     const name = str(req.body?.name), email = str(req.body?.email), body = str(req.body?.body, 3000)
     if (!name || !body) throw bad('Preencha o nome e a mensagem.')
     if (!EMAIL.test(email)) throw bad('Indique um email válido.')
-    db.prepare('INSERT INTO messages (name,email,body) VALUES (?,?,?)').run(name, email, body)
+    await db.q('INSERT INTO messages (name,email,body) VALUES ($1,$2,$3)', [name, email, body])
     res.status(201).json({ ok: true })
   })
-  api.post('/subscribe', limiter(10, 10 * 60_000), (req, res) => {
+  api.post('/subscribe', limiter(10, 10 * 60_000), async (req, res) => {
     const email = str(req.body?.email).toLowerCase()
     if (!EMAIL.test(email)) throw bad('Indique um email válido.')
-    db.prepare('INSERT OR IGNORE INTO subscribers (email) VALUES (?)').run(email)
+    await db.q('INSERT INTO subscribers (email) VALUES ($1) ON CONFLICT DO NOTHING', [email])
     res.status(201).json({ ok: true })
   })
 
   // ---------- administração ----------
-  const one = (id) => {
-    const p = db.prepare(`${SELECT} WHERE p.id = ?`).get(Number(id))
+  const one = async (id, d = db, lock = '') => {
+    const n = Number(id)
+    const [p] = Number.isInteger(n) && n > 0 && n < 2 ** 31 ? await d.q(`${SELECT} WHERE p.id = $1 ${lock}`, [n]) : []
     if (!p) throw bad('Vinho não encontrado.', 404)
     return p
   }
   // Só valida e devolve os campos enviados, para servir a criação e as alterações rápidas.
-  function clean(b) {
+  async function clean(b) {
     const o = {}
     if ('name' in b && !(o.name = str(b.name))) throw bad('Indique o nome do vinho.')
     for (const k of ['producer', 'region', 'year', 'volume', 'grapes', 'alcohol']) if (k in b) o[k] = str(b[k])
@@ -179,7 +194,7 @@ export function createApp({ db, dataDir, adminPassword, secret, secure = false }
     if ('status' in b) { if (!STATUSES.includes(b.status)) throw bad('Estado inválido.'); o.status = b.status }
     if ('category_id' in b) {
       o.category_id = b.category_id == null ? null : Number(b.category_id)
-      if (o.category_id !== null && !db.prepare('SELECT 1 FROM categories WHERE id=?').get(o.category_id)) throw bad('Categoria inválida.')
+      if (o.category_id !== null && !(Number.isInteger(o.category_id) && Math.abs(o.category_id) < 2 ** 31 && (await db.q('SELECT 1 FROM categories WHERE id = $1', [o.category_id])).length)) throw bad('Categoria inválida.')
     }
     for (const k of ['active', ...SECTIONS]) if (k in b) o[k] = b[k] ? 1 : 0
     return o
@@ -195,64 +210,66 @@ export function createApp({ db, dataDir, adminPassword, secret, secure = false }
     return o
   }
 
-  admin.get('/products', (_req, res) => res.json(db.prepare(`${SELECT} ORDER BY p.sort, p.id`).all()))
-  admin.post('/products', (req, res) => {
-    const o = reconcile(clean({ name: '', price_cents: undefined, ...req.body }))
-    o.slug = uniqueSlug(db, o.name)
-    o.sort = db.prepare('SELECT COALESCE(MAX(sort),0)+1 AS n FROM products').get().n
+  admin.get('/products', async (_req, res) => res.json(await db.q(`${SELECT} ORDER BY p.sort, p.id`)))
+  admin.post('/products', async (req, res) => {
+    const o = reconcile(await clean({ name: '', price_cents: undefined, ...req.body }))
+    o.slug = await uniqueSlug(db, o.name)
+    o.sort = (await db.q('SELECT COALESCE(MAX(sort),0)+1 AS n FROM products'))[0].n
     const k = Object.keys(o)
-    const r = db.prepare(`INSERT INTO products (${k}) VALUES (${k.map(() => '?')})`).run(...k.map((x) => o[x]))
-    res.status(201).json(one(r.lastInsertRowid))
+    const [{ id }] = await db.q(`INSERT INTO products (${k}) VALUES (${k.map((_, i) => `$${i + 1}`)}) RETURNING id`, Object.values(o))
+    res.status(201).json(await one(id))
   })
-  admin.patch('/products/:id', (req, res) => {
-    const cur = one(req.params.id), o = reconcile(clean(req.body ?? {}), cur)
-    const k = Object.keys(o)
-    if (k.length) db.prepare(`UPDATE products SET ${k.map((x) => `${x}=?`)} WHERE id=?`).run(...k.map((x) => o[x]), cur.id)
-    res.json(one(cur.id))
+  admin.patch('/products/:id', async (req, res) => {
+    const patch = await clean(req.body ?? {})
+    res.json(await db.tx(async (d) => {
+      const cur = await one(req.params.id, d, 'FOR UPDATE OF p'), o = reconcile(patch, cur), k = Object.keys(o)
+      if (k.length) await d.q(`UPDATE products SET ${k.map((x, i) => `${x}=$${i + 1}`)} WHERE id=$${k.length + 1}`, [...Object.values(o), cur.id])
+      return one(cur.id, d)
+    }))
   })
-  admin.delete('/products/:id', (req, res) => {
-    db.prepare('DELETE FROM products WHERE id=?').run(one(req.params.id).id)
+  admin.delete('/products/:id', async (req, res) => {
+    await db.q('DELETE FROM products WHERE id=$1', [(await one(req.params.id)).id])
     res.json({ ok: true })
   })
 
-  admin.get('/orders', (_req, res) => {
-    const items = Object.groupBy(db.prepare('SELECT * FROM order_items ORDER BY id').all(), (i) => i.order_id)
-    res.json(db.prepare('SELECT * FROM orders ORDER BY id DESC').all().map((o) => ({ ...o, items: items[o.id] || [] })))
+  admin.get('/orders', async (_req, res) => {
+    const [orders, all] = await Promise.all([db.q('SELECT * FROM orders ORDER BY id DESC'), db.q('SELECT * FROM order_items ORDER BY id')])
+    const items = Object.groupBy(all, (i) => i.order_id)
+    res.json(orders.map((o) => ({ ...o, items: items[o.id] || [] })))
   })
-  admin.patch('/orders/:id', (req, res) => {
-    const status = req.body?.status
+  admin.patch('/orders/:id', async (req, res) => {
+    const status = req.body?.status, id = Number(req.params.id)
     if (!ORDER_STATUSES.includes(status)) throw bad('Estado inválido.')
-    tx(db, () => {
-      const o = db.prepare('SELECT * FROM orders WHERE id=?').get(Number(req.params.id))
+    await db.tx(async (d) => {
+      const [o] = Number.isInteger(id) && id < 2 ** 31 ? await d.q('SELECT * FROM orders WHERE id=$1 FOR UPDATE', [id]) : []
       if (!o) throw bad('Encomenda não encontrada.', 404)
       if (o.status === 'cancelada' && status !== 'cancelada') throw bad('Uma encomenda cancelada não pode ser reaberta.', 409)
       if (status === 'cancelada' && o.status !== 'cancelada')
-        for (const i of db.prepare('SELECT * FROM order_items WHERE order_id=? AND tracked=1').all(o.id))
-          db.prepare(`UPDATE products SET status = CASE WHEN status='sold_out' AND stock_qty=0 THEN 'in_stock' ELSE status END,
-            stock_qty = stock_qty + ? WHERE id=? AND stock_qty IS NOT NULL`).run(i.qty, i.product_id)
-      db.prepare('UPDATE orders SET status=? WHERE id=?').run(status, o.id)
+        for (const i of await d.q('SELECT * FROM order_items WHERE order_id=$1 AND tracked=1 ORDER BY product_id', [o.id]))
+          await d.q(`UPDATE products SET status = CASE WHEN status='sold_out' AND stock_qty=0 THEN 'in_stock' ELSE status END,
+            stock_qty = stock_qty + $1::int WHERE id=$2 AND stock_qty IS NOT NULL`, [i.qty, i.product_id])
+      await d.q('UPDATE orders SET status=$1 WHERE id=$2', [status, o.id])
     })
     res.json({ ok: true })
   })
 
-  admin.get('/messages', (_req, res) => res.json({
-    messages: db.prepare('SELECT * FROM messages ORDER BY id DESC').all(),
-    subscribers: db.prepare('SELECT * FROM subscribers ORDER BY created_at DESC').all(),
+  admin.get('/messages', async (_req, res) => res.json({
+    messages: await db.q('SELECT * FROM messages ORDER BY id DESC'),
+    subscribers: await db.q('SELECT * FROM subscribers ORDER BY created_at DESC'),
   }))
-  admin.put('/settings', (req, res) => {
-    const put = db.prepare('INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value')
+  admin.put('/settings', async (req, res) => {
     const next = {}
     for (const [k, def] of Object.entries(DEFAULT_SETTINGS)) if (k in (req.body ?? {}))
       next[k] = typeof def === 'number' ? cents(req.body[k], 'Valor') : str(req.body[k], 500)
-    for (const [k, v] of Object.entries(next)) put.run(k, JSON.stringify(v))
-    res.json(getSettings(db))
+    for (const [k, v] of Object.entries(next))
+      await db.q('INSERT INTO settings VALUES ($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [k, JSON.stringify(v)])
+    res.json(await getSettings(db))
   })
-  admin.post('/upload', express.raw({ type: () => true, limit: '80mb' }), (req, res) => {
+  admin.post('/upload', express.raw({ type: () => true, limit: '4mb' }), async (req, res) => {
     const kind = Buffer.isBuffer(req.body) && sniff(req.body)
     if (!kind) throw bad('Formato não suportado. Use JPG, PNG, WebP, MP4 ou WebM.')
-    if (kind[0] === 'image' && req.body.length > 8e6) throw bad('A imagem não pode passar dos 8 MB.')
     const name = `${crypto.randomBytes(12).toString('hex')}.${kind[1]}`
-    fs.writeFileSync(path.join(uploads, name), req.body)
+    await db.q('INSERT INTO files VALUES ($1,$2,$3)', [name, `${kind[0]}/${kind[1] === 'jpg' ? 'jpeg' : kind[1]}`, req.body])
     res.status(201).json({ url: `/uploads/${name}`, kind: kind[0] })
   })
 
@@ -261,7 +278,7 @@ export function createApp({ db, dataDir, adminPassword, secret, secure = false }
     if (res.headersSent) return next(err)
     const status = err.status || 500
     if (status >= 500) console.error(err)
-    const msg = err.type === 'entity.too.large' ? 'Ficheiro demasiado grande.' : status >= 500 ? 'Erro interno. Tente novamente.' : err.message
+    const msg = err.type === 'entity.too.large' ? 'Ficheiro demasiado grande: o máximo são 4 MB.' : status >= 500 ? 'Erro interno. Tente novamente.' : err.message
     res.status(status).json({ error: msg })
   })
   return app

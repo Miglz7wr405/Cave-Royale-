@@ -1,12 +1,9 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { openDb, loadCatalog } from './db.js'
+import { openLocal, prepare, sessionKey } from './db.js'
 import { createApp } from './app.js'
 
-let srv, base, cookie, dir
+let srv, db, base, cookie
 const call = async (method, url, body, auth = true) => {
   const r = await fetch(base + url, { method, headers: { 'content-type': 'application/json', ...(auth && cookie ? { cookie } : {}) }, body: body && JSON.stringify(body) })
   return { status: r.status, body: await r.json(), headers: r.headers }
@@ -16,14 +13,14 @@ const store = async () => (await call('GET', '/store', undefined, false)).body
 const order = (items, extra) => call('POST', '/orders', { ...buyer, items, ...extra }, false)
 
 before(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cr-'))
-  const db = openDb(':memory:')
-  loadCatalog(db, { categories: [{ slug: 'tinto', name: 'Tinto' }], products: ['A', 'B', 'C', 'D'].map((name) => ({ name, category: 'tinto', price_cents: 1000 })) })
-  srv = createApp({ db, dataDir: dir, adminPassword: 'segredo', secret: 'x' }).listen(0)
+  db = await openLocal()
+  await prepare(db, () => ({ categories: [{ slug: 'tinto', name: 'Tinto' }], products: ['A', 'B', 'C', 'D'].map((name) => ({ name, category: 'tinto', price_cents: 1000 })) }))
+  assert.equal(await sessionKey(db), await sessionKey(db))
+  srv = createApp({ db, adminPassword: 'segredo', secret: 'x' }).listen(0)
   await new Promise((r) => srv.once('listening', r))
   base = `http://127.0.0.1:${srv.address().port}/api`
 })
-after(() => { srv.close(); fs.rmSync(dir, { recursive: true }) })
+after(async () => { srv.close(); await db.close() })
 
 test('administração exige sessão', async () => {
   assert.equal((await call('GET', '/admin/products')).status, 401)
@@ -74,6 +71,7 @@ test('o servidor calcula preços e portes e valida os dados', async () => {
   assert.deepEqual([a.body.subtotal_cents, a.body.shipping_cents], [1000, 500])
   assert.equal((await order([{ id: 4, qty: 5 }])).body.shipping_cents, 0)
   for (const x of [{ adult: false }, { postal: '123' }, { email: 'x' }, { nif: '12' }, { payment: 'x' }]) assert.equal((await order([{ id: 4, qty: 1 }], x)).status, 400)
+  assert.equal((await order([{ id: 9999999999, qty: 1 }])).status, 400)
   for (const qty of [0, -1, 1.5, 'a']) assert.equal((await order([{ id: 4, qty }])).status, 400)
 })
 
@@ -83,6 +81,13 @@ test('criar, enviar ficheiros e definições', async () => {
   assert.deepEqual([p.status, p.body.slug], [201, 'a-2'])
   const up = (b) => fetch(base + '/admin/upload', { method: 'POST', headers: { cookie, 'content-type': 'image/png' }, body: b })
   assert.equal((await up('<script>')).status, 400)
-  assert.equal((await up(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).status, 201)
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]), sent = await up(png)
+  assert.equal(sent.status, 201)
+  const url = new URL((await sent.json()).url, base), got = await fetch(url)
+  assert.equal(got.headers.get('content-type'), 'image/png')
+  assert.deepEqual(Buffer.from(await got.arrayBuffer()), png)
+  const part = await fetch(url, { headers: { range: 'bytes=0-1' } })
+  assert.deepEqual([part.status, part.headers.get('content-range')], [206, 'bytes 0-1/9'])
+  assert.equal((await up(Buffer.concat([png, Buffer.alloc(5e6)]))).status, 413)
   assert.equal((await call('PUT', '/admin/settings', { phone: '210' })).body.phone, '210')
 })
