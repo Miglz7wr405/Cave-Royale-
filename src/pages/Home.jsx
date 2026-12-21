@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../store.jsx'
-import { eur } from '../api.js'
+import { asset, eur } from '../api.js'
 import { Card, Count, Icon, Price, Stars, Title } from '../ui.jsx'
 import { full, onReady } from '../motion.js'
 import { SketchGlass, SketchBottle } from '../Sketch.jsx'
 
-const l = (n) => `url(/img/l/${n}.webp)`
+const l = (n) => `url(${asset(`/img/l/${n}.webp`)})`
 // Cada camada: [desktop, telemóvel, profundidade, classe, de onde entra x, y]
 const SLIDES = [
   { bg: '#e8961a', k: 'Edição limitada', t: ['Momentos', 'Memoráveis'], s: 'Uma seleção das garrafas mais procuradas da nossa cave.',
     ly: [['h1-bg', 'h1m-bg', 4, 'bg'], ['h1-v', 'h1m-v', 8, 'v'], ['h1-a', 'h1m-a', 14, 'b float', '80px', '-110px'], ['h1-b', null, 22, 'b float', '-90px', '110px']] },
   { bg: '#4a0f1c', k: 'Seleção da casa', t: ['Vinhos', 'Exclusivos'], s: 'Tintos de carácter, escolhidos garrafa a garrafa.',
     ly: [['h2-bg', 'h2m-bg', 3, 'bg'], ['h2-a', 'h2m-a', 5, 'b'], ['h2-b', 'h2m-b', 7, 'b'], ['h2-c', 'h2m-c', 9, 'b']] },
-  { bg: '#0f0a0c', k: 'Da vinha ao copo', t: ['Colheitas', 'Especiais'], s: 'Produtores portugueses que contam uma história.', side: true, img: 'url(/img/hero-3.jpg)' },
+  { bg: '#0f0a0c', k: 'Da vinha ao copo', t: ['Colheitas', 'Especiais'], s: 'Produtores portugueses que contam uma história.', side: true, img: `url(${asset('/img/hero-3.jpg')})` },
 ]
 const TIME = 7000
 

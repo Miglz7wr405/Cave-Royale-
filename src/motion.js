@@ -1,6 +1,6 @@
 // Efeitos do site, sem bibliotecas. O modo fica em <html data-motion>:
-//   full = tudo ligado; calm = só aparecimentos suaves, para quem pediu menos movimento ao sistema.
-// O visitante pode mudar no rodapé, ou com ?animacoes=1 / ?animacoes=0 no endereço.
+//   full = tudo ligado (o normal, em todos os aparelhos); calm = só aparecimentos suaves.
+// Por decisão do dono da loja, não segue o "reduzir movimento" do sistema: o visitante reduz no rodapé, ou com ?animacoes=1 / ?animacoes=0 no endereço.
 const root = document.documentElement
 const KEY = 'cr_motion'
 export const full = () => root.dataset.motion === 'full'
@@ -9,7 +9,7 @@ export function initMotion() {
   const q = new URLSearchParams(location.search).get('animacoes')
   let saved = q === '1' ? 'full' : q === '0' ? 'calm' : null
   try { if (saved) localStorage.setItem(KEY, saved); else saved = localStorage.getItem(KEY) } catch { /* sem armazenamento */ }
-  root.dataset.motion = saved === 'full' || saved === 'calm' ? saved : matchMedia('(prefers-reduced-motion: reduce)').matches ? 'calm' : 'full'
+  root.dataset.motion = saved === 'calm' ? 'calm' : 'full'
 }
 export function setMotion(on) {
   root.dataset.motion = on ? 'full' : 'calm'

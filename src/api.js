@@ -14,4 +14,6 @@ const fmt = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' 
 export const eur = (c) => fmt.format(c / 100)
 export const SECTIONS = { featured: 'Vinhos em destaque', trending: 'Mais procurados', staff: 'Escolhas da casa', gift: 'Ideias para oferecer', top: 'Os mais apreciados' }
 export const STATUS = { in_stock: 'Em stock', sold_out: 'Esgotado', on_order: 'Por encomenda' }
+// Na pré-visualização o site não está na raiz do domínio, e um url() relativo dentro de uma variável CSS conta a partir da folha de estilos.
+export const asset = (p) => (import.meta.env.MODE === 'preview' ? new URL(p.replace(/^\//, ''), document.baseURI).href : p)
 export const DEFAULT_INTRO = '/media/intro.mp4'

@@ -22,7 +22,7 @@ As fotografias e vídeos enviados na administração ficam na base de dados (má
 
 ## Animações
 
-`src/motion.js` e `src/motion.css`. Quem tem "reduzir movimento" ligado no aparelho vê o vídeo de entrada e aparecimentos suaves, sem deslocações. Muda-se no rodapé, ou com `?animacoes=1` (tudo ligado) e `?animacoes=0` no endereço.
+`src/motion.js` e `src/motion.css`. Estão ligadas para toda a gente. O visitante pode reduzi-las no rodapé, ou com `?animacoes=0` no endereço (`?animacoes=1` volta a ligar).
 
 ## Antes de publicar
 

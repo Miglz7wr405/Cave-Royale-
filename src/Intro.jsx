@@ -15,7 +15,7 @@ const seen = () => { try { return sessionStorage.getItem('cr_intro') === '1' } c
 export default function Intro() {
   const { settings } = useStore()
   const [state, setState] = useState(() =>
-    settings.intro_enabled && settings.intro_video && !played && (location.pathname === '/' || !seen()) ? 'on' : 'off')
+    settings.intro_enabled && settings.intro_video && !played && (import.meta.env.MODE === 'preview' || location.pathname === '/' || !seen()) ? 'on' : 'off')
   const [mode, setMode] = useState('wait') // wait | film | still
   const video = useRef(null), box = useRef(null)
   const end = () => setState((s) => (s === 'on' ? 'out' : s))
