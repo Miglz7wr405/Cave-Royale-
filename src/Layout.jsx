@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from './store.jsx'
-import { api, eur } from './api.js'
-import { Icon, Logo, Title } from './ui.jsx'
+import { api, eur, price } from './api.js'
+import { Bottle, Icon, Logo, Title } from './ui.jsx'
 import Intro from './Intro.jsx'
 import { full, setMotion, startMotion } from './motion.js'
 
@@ -47,46 +47,61 @@ function Drawer() {
   )
 }
 
+const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// Painel que abre por cima da página; fecha com Esc, ao clicar fora ou ao seguir uma ligação.
+function Sheet({ open, close, className, label, children }) {
+  const ref = useRef(null)
+  useEffect(() => { const d = ref.current; if (open && !d.open) d.showModal(); else if (!open && d.open) d.close() }, [open])
+  return <dialog ref={ref} className={`sheet ${className}`} aria-label={label} onClose={close} onClick={(e) => (e.target === e.currentTarget || e.target.closest('a')) && close()}>{children}</dialog>
+}
+
+function Find({ open, close }) {
+  const { products } = useStore()
+  const nav = useNavigate()
+  const [q, setQ] = useState('')
+  const words = norm(q).split(/\s+/).filter(Boolean)
+  const hits = (words.length ? products.filter((p) => words.every((w) => norm(`${p.name} ${p.producer} ${p.region} ${p.year} ${p.category}`).includes(w))) : products).slice(0, 6)
+  const submit = (e) => { e.preventDefault(); close(); nav(`/loja?q=${encodeURIComponent(q.trim())}`) }
+  return (
+    <Sheet open={open} close={close} className="find" label="Pesquisar">
+      <div className="wrap">
+        <form role="search" onSubmit={submit}><Icon n="search" size={26} /><input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Que garrafa procura?" aria-label="Pesquisar vinhos" autoFocus /><button type="button" className="ico" aria-label="Fechar pesquisa" onClick={close}><Icon n="close" /></button></form>
+        <p className="find-h" role="status">{words.length ? (hits.length ? 'Resultados' : 'Nenhuma garrafa corresponde. Tente outro nome, produtor ou ano.') : 'Sugestões'}</p>
+        <div className="find-l">{hits.map((p, i) => <Link key={p.id} to={`/vinho/${p.slug}`} style={{ '--i': i }}><Bottle src={p.image} /><span>{p.name}</span><small>{price(p)}</small></Link>)}</div>
+      </div>
+    </Sheet>
+  )
+}
+
 function Header() {
   const { categories, settings, count, wish, setDrawer } = useStore()
-  const nav = useNavigate()
-  const { pathname, search } = useLocation()
-  const [open, setOpen] = useState(false)
-  useEffect(() => setOpen(false), [pathname, search])
-  const submit = (e) => {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget), q = new URLSearchParams()
-    for (const k of ['categoria', 'q']) if (f.get(k)?.trim()) q.set(k, f.get(k).trim())
-    nav(`/loja?${q}`)
-  }
-  const item = <span className="ann-item"><Announce text={settings.announcement} /> <Link to="/loja">Saber mais</Link></span>
+  const { pathname } = useLocation()
+  const [open, setOpen] = useState('')
+  const close = () => setOpen('')
+  useEffect(close, [pathname])
   return (
     <>
-      <div className="announce"><div className="marquee">{[0, 1].map((k) => <div key={k} aria-hidden={k === 1} inert={k === 1}>{[0, 1, 2, 3].map((i) => <span key={i} inert={i > 0}>{item}</span>)}</div>)}</div></div>
-      <div className="bar"><header className="head wrap">
-        <button className="ico burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon n={open ? 'close' : 'menu'} /></button>
-        <Link to="/" aria-label="Cave Royal, página inicial"><Logo /></Link>
-        <form className="search" role="search" onSubmit={submit}>
-          <span className="sel"><select name="categoria" aria-label="Categoria"><option value="">Todas as categorias</option>{categories.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}</select><Icon n="down" size={14} /></span>
-          <input name="q" type="search" placeholder="Pesquisar" aria-label="Pesquisar vinhos" />
-          <button aria-label="Pesquisar"><Icon n="search" size={24} /></button>
-        </form>
-        <div className="head-icons">
-          <Link className="ico acc" to="/contacto" aria-label="Apoio ao cliente"><Icon n="user" /></Link>
-          <Link className="ico" to="/favoritos" aria-label={`Favoritos (${wish.length})`}><Icon n="heart" /><i>{wish.length}</i></Link>
-          <button className="ico" data-cart aria-label={`Carrinho (${count})`} onClick={() => setDrawer(true)}><Icon n="cart" /><i>{count}</i></button>
-        </div>
-      </header>
-      <div className={`navbar wrap ${open ? 'open' : ''}`}>
-        <nav aria-label="Principal">
-          <NavLink to="/" end>Início</NavLink>
-          <div className="drop"><span tabIndex={0}>Páginas <Icon n="down" size={12} /></span><div><Link to="/sobre">Sobre nós</Link><Link to="/favoritos">Favoritos</Link><Link to="/envios">Envios e devoluções</Link><Link to="/termos">Termos e condições</Link></div></div>
-          <div className="drop"><NavLink to="/loja">Loja <Icon n="down" size={12} /></NavLink><div>{categories.map((c) => <Link key={c.id} to={`/loja?categoria=${c.slug}`}>{c.name}</Link>)}</div></div>
-          <NavLink to="/blog">Blog</NavLink>
-          <NavLink to="/contacto">Contacto</NavLink>
+      {settings.announcement && <p className="announce"><Announce text={settings.announcement} /></p>}
+      <div className={`bar ${pathname === '/' ? 'over' : ''}`}><header className="head wrap">
+        <button className="ico burger" aria-label="Menu" aria-expanded={open === 'menu'} onClick={() => setOpen('menu')}><Icon n="menu" /></button>
+        <nav className="nav" aria-label="Principal">
+          <div className="drop"><NavLink to="/loja">Loja</NavLink><div>{categories.map((c) => <Link key={c.id} to={`/loja?categoria=${c.slug}`}>{c.name}</Link>)}<Link to="/loja">Todas as garrafas</Link></div></div>
+          <NavLink to="/sobre">A casa</NavLink><NavLink to="/blog">Blog</NavLink><NavLink to="/contacto">Contacto</NavLink>
         </nav>
-        <span className="support">Precisa de ajuda? <a href={`tel:${settings.phone.replace(/[^\d+]/g, '')}`}>{settings.phone}</a></span>
-      </div></div>
+        <Link to="/" className="home" aria-label="Cave Royal, página inicial"><Logo /></Link>
+        <div className="head-icons">
+          <button className="ico" aria-label="Pesquisar" onClick={() => setOpen('find')}><Icon n="search" /></button>
+          <Link className="ico acc" to="/favoritos" aria-label={`Favoritos (${wish.length})`}><Icon n="heart" />{wish.length > 0 && <i>{wish.length}</i>}</Link>
+          <button className="ico" data-cart aria-label={`Carrinho (${count})`} onClick={() => setDrawer(true)}><Icon n="cart" />{count > 0 && <i>{count}</i>}</button>
+        </div>
+      </header></div>
+      <Find open={open === 'find'} close={close} />
+      <Sheet open={open === 'menu'} close={close} className="menu" label="Menu">
+        <header><Logo /><button className="ico" aria-label="Fechar menu" onClick={close}><Icon n="close" /></button></header>
+        <nav aria-label="Menu">{[['/', 'Início'], ['/loja', 'Loja'], ['/sobre', 'A casa'], ['/blog', 'Blog'], ['/contacto', 'Contacto']].map(([to, l], i) => <Link key={to} to={to} style={{ '--i': i }}>{l}</Link>)}</nav>
+        <div className="menu-c">{categories.map((c) => <Link key={c.id} to={`/loja?categoria=${c.slug}`}>{c.name}</Link>)}<Link to="/favoritos">Favoritos ({wish.length})</Link></div>
+      </Sheet>
     </>
   )
 }
@@ -101,11 +116,11 @@ function Footer() {
     try { await api('POST', '/subscribe', { email: new FormData(f).get('email') }); f.reset(); setMsg('Obrigado! Subscrição registada.') } catch (er) { setMsg(er.message) }
   }
   return (
-    <footer className="foot wrap">
+    <footer className="foot"><div className="wrap">
       <div className="news">
-        <h2 className="title">Subscreva hoje e receba <b>as novidades<br />em primeira mão</b></h2>
+        <h2 className="title">Saiba primeiro quando chega uma garrafa rara</h2>
         <div className="news-row">
-          <form onSubmit={submit}><input name="email" type="email" required placeholder="O seu email" aria-label="O seu email" /><button className="btn">Subscrever</button></form>
+          <form onSubmit={submit}><input name="email" type="email" required placeholder="O seu email" aria-label="O seu email" /><button className="btn gold">Subscrever</button></form>
           <address>{settings.address}</address>
           <p><a className="tan" href={`tel:${settings.phone.replace(/[^\d+]/g, '')}`}>{settings.phone}</a><a href={`mailto:${settings.email}`}><b>{settings.email}</b></a></p>
         </div>
@@ -114,12 +129,12 @@ function Footer() {
       <div className="foot-cols">
         <Logo />
         <div><h3>Apoio</h3><Link to="/contacto">Centro de ajuda</Link><Link to="/envios">Envios</Link><Link to="/envios">Devoluções</Link><Link to="/favoritos">Favoritos</Link></div>
-        <div><h3>Sobre nós</h3><Link to="/sobre">A Cave Royal</Link><Link to="/blog">Blog</Link><Link to="/contacto">Contacto</Link></div>
-        <div><h3>Loja</h3>{categories.slice(0, 5).map((c) => <Link key={c.id} to={`/loja?categoria=${c.slug}`}>{c.name}</Link>)}</div>
+        <div><h3>Sobre nós</h3><Link to="/sobre">A casa</Link><Link to="/blog">Blog</Link><Link to="/contacto">Contacto</Link></div>
+        <div><h3>Loja</h3>{categories.map((c) => <Link key={c.id} to={`/loja?categoria=${c.slug}`}>{c.name}</Link>)}</div>
         <div><h3>Informação</h3><Link to="/termos">Termos e condições</Link><a href="https://www.livroreclamacoes.pt" target="_blank" rel="noreferrer">Livro de Reclamações</a><Link to="/loja">Todos os vinhos</Link>{import.meta.env.MODE === 'preview' && <Link to="/admin"><b>Área de administração</b></Link>}</div>
       </div>
       <div className="foot-end"><span>© {new Date().getFullYear()} Cave Royal. Todos os direitos reservados. Seja responsável, beba com moderação. Venda proibida a menores de 18 anos.</span><button className="motion-btn" aria-pressed={fx} onClick={() => { setMotion(!fx); setFx(!fx) }}>Animações: {fx ? 'ligadas' : 'reduzidas'}</button><span className="pays"><i>MB WAY</i><i>Transferência</i><i>Na entrega</i></span></div>
-    </footer>
+    </div></footer>
   )
 }
 
@@ -136,9 +151,9 @@ const TopGlass = () => (
 
 export default function Layout() {
   const { pathname } = useLocation()
-  const nav = useNavigate(), go = useRef(nav)
-  go.current = nav
-  useEffect(() => startMotion((to) => go.current(to)), [])
+  const nav = useNavigate(), go = useRef(nav), at = useRef(pathname)
+  go.current = nav; at.current = pathname
+  useEffect(() => startMotion((to) => go.current(to), () => at.current), [])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   return <><Intro /><Header /><main><div className="pg" key={pathname}><Outlet /></div></main><Footer /><Drawer /><TopGlass /></>
 }

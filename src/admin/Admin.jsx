@@ -75,7 +75,7 @@ function Wines({ run }) {
         <div className={`arow ${p.active ? '' : 'off'}`} key={p.id}>
           {p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="noimg" />}
           <div className="an"><b>{p.name}</b><small>{p.category || 'Sem categoria'}</small></div>
-          <Quick label="Preço (€)" inputMode="decimal" value={toEuro(p.price_cents)} save={(v) => patch(p, () => { const c = toCents(v); if (c == null) throw new Error('Indique o preço.'); return { price_cents: c } })} />
+          <Quick label="Preço (€)" title="0 = preço sob consulta" inputMode="decimal" value={toEuro(p.price_cents)} save={(v) => patch(p, () => { const c = toCents(v); if (c == null) throw new Error('Indique o preço.'); return { price_cents: c } })} />
           <Quick label="Unidades" inputMode="numeric" placeholder="—" value={p.stock_qty ?? ''} save={(v) => patch(p, { stock_qty: String(v).trim() === '' ? null : Number(v) })} />
           <div className="seg" role="group" aria-label={`Disponibilidade de ${p.name}`}>{Object.entries(STATUS).map(([k, l]) => <button key={k} className={k} aria-pressed={p.status === k} onClick={() => p.status !== k && patch(p, { status: k }, `${p.name}: ${l.toLowerCase()}`)}>{l}</button>)}</div>
           <button className="sw" role="switch" aria-checked={!!p.active} aria-label={`Ativo na loja: ${p.name}`} onClick={() => patch(p, { active: !p.active }, p.active ? 'Desativado: já não aparece na loja' : 'Ativado na loja')}>{p.active ? 'Ativo' : 'Inativo'}</button>
@@ -122,7 +122,7 @@ function Editor({ p, cats, run, close, saved, removed }) {
       <div className="fields">
         <div className="w up">{img && <img src={img} alt="" />}<label className="f">Fotografia (JPG, PNG ou WebP)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} /></label></div>
         {T('Nome', 'name', p.name, { required: true })}<label className="f">Categoria<select name="cat" defaultValue={p.category_id ?? ''}><option value="">Sem categoria</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        {T('Preço (€)', 'price', toEuro(p.price_cents), { required: true, inputMode: 'decimal' })}{T('Preço anterior (€), se estiver em promoção', 'old', toEuro(p.old_price_cents), { inputMode: 'decimal' })}
+        {T('Preço (€) — 0 mostra “sob consulta”', 'price', toEuro(p.price_cents), { required: true, inputMode: 'decimal' })}{T('Preço anterior (€), se estiver em promoção', 'old', toEuro(p.old_price_cents), { inputMode: 'decimal' })}
         <label className="f">Disponibilidade<select name="status" defaultValue={p.status || 'in_stock'}>{Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>{T('Unidades (vazio = não controlar)', 'qty', p.stock_qty, { type: 'number', min: 0, step: 1 })}
         {T('Produtor', 'producer', p.producer)}{T('Região', 'region', p.region)}{T('Ano', 'year', p.year)}{T('Capacidade', 'volume', p.volume)}{T('Castas', 'grapes', p.grapes)}{T('Teor alcoólico', 'alcohol', p.alcohol)}
         {T('Avaliação de 0 a 5 (vazio = sem avaliações)', 'rating', p.rating, { type: 'number', min: 0, max: 5, step: 0.1 })}

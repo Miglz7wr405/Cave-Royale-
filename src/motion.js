@@ -35,9 +35,8 @@ export function markReady() {
 // tipo de efeito por elemento; quem está dentro de outro já animado não se anima outra vez
 const REVEAL = {
   title: 'main .title, .foot .title, .page > .crumbs',
-  wipe: '.banner, .feat-b, .rowhead, .tiles > a, .cover',
-  draw: '.sketch',
-  up: '.card, .li, .perks > div, .trio > div, .says blockquote, .about > div, .posts > a, .news-row > *, .foot-cols > *, .filters, .pdp > div:last-child > *, .cline, .sum, .page .fields > *, .narrow > p, .narrow > h2, .kick',
+  wipe: '.cover, .posts a > img',
+  up: '.card, .li, .perks > div, .tale-t > :not(.title), .tale-t dl > div, .gift-g p, .gift-g .btn, .cats-l > a, .picks > header .more, .seek p, .seek .btn, .posts > a > :not(img), .news-row > *, .foot-cols > *, .filters, .pdp-t > *, .cline, .sum, .page .fields > *, .narrow > p, .narrow > h2',
 }
 const ALL = Object.values(REVEAL).join(',')
 const io = new IntersectionObserver((entries) => {
@@ -60,15 +59,30 @@ function scan() {
     known.add(el)
     if (el.closest('dialog') || el.parentElement.closest('[data-rv]')) continue
     el.dataset.rv = Object.keys(REVEAL).find((k) => el.matches(REVEAL[k]))
-    if (el.matches('.sketch, .perks > div, .trio > div')) for (const s of el.querySelectorAll('path, circle, rect')) s.setAttribute('pathLength', 1)
+    if (el.matches('.perks > div')) for (const s of el.querySelectorAll('path, circle, rect')) s.setAttribute('pathLength', 1)
     if (ready) io.observe(el); else waiting.add(el)
   }
   parallax = [...document.querySelectorAll('[data-px]')]
-  frame()
+  progress = [...document.querySelectorAll('[data-prog]')]
+  measure()
 }
 
 // ---------- scroll: profundidade, cabeçalho e copo ----------
-let parallax = [], queued = false, last = 0
+let parallax = [], progress = [], reels = [], queued = false, last = 0
+const wide = matchMedia('(min-width: 861px) and (hover: hover)')
+// Galeria presa: a altura da secção é a distância que a fila tem de andar para o lado.
+function measure() {
+  reels = [...document.querySelectorAll('[data-reel]')].map((el) => {
+    const row = el.querySelector('.reel-t'), pin = wide.matches && full()
+    el.toggleAttribute('data-pin', pin)
+    const far = pin ? Math.max(0, row.scrollWidth - document.documentElement.clientWidth) : 0
+    el.style.height = pin ? `${far + innerHeight}px` : ''
+    if (!pin) row.style.transform = ''
+    return { el, row, far, items: [...el.querySelectorAll('.rp')] }
+  })
+  frame()
+}
+const clamp = (v) => Math.min(1, Math.max(0, v))
 function frame() {
   if (queued) return
   queued = true
@@ -84,13 +98,26 @@ function frame() {
       const r = el.getBoundingClientRect()
       if (r.bottom > -60 && r.top < vh + 60) el.style.setProperty('--sy', ((r.top + r.height / 2 - vh / 2) / vh).toFixed(3))
     }
+    if (full()) for (const el of progress) {
+      const r = el.getBoundingClientRect()
+      if (r.bottom > -60 && r.top < vh + 60) el.style.setProperty('--pr', clamp((vh * 0.92 - r.top) / (vh * 0.62 + r.height * 0.35)).toFixed(3))
+    }
+    for (const { el, row, far, items } of reels) {
+      if (!far) continue
+      const r = el.getBoundingClientRect()
+      if (r.bottom < -60 || r.top > vh + 60) continue
+      row.style.transform = `translate3d(${(-clamp(-r.top / far) * far).toFixed(1)}px,0,0)`
+      for (const it of items) { const b = it.getBoundingClientRect(); it.style.setProperty('--x', ((b.left + b.width / 2) / innerWidth - 0.5).toFixed(3)) }
+    }
   })
 }
+
+let current = () => location.pathname
 
 // ---------- rato: inclinação das garrafas ----------
 function tilt(e) {
   if (e.pointerType !== 'mouse' || !full()) return
-  const el = e.target.closest?.('.card-img, .hero, .pdp-img, .banner')
+  const el = e.target.closest?.('.card-img, .hero, .pdp-img, .cats, .rp')
   if (!el) return
   const r = el.getBoundingClientRect()
   el.style.setProperty('--mx', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3))
@@ -98,19 +125,30 @@ function tilt(e) {
 }
 
 /** Liga os efeitos à loja. `go` navega para um endereço interno. Devolve a função que desliga tudo. */
-export function startMotion(go) {
+export function startMotion(go, where) {
+  current = where
   scan()
   const mo = new MutationObserver(scan)
   mo.observe(document.getElementById('root'), { childList: true, subtree: true })
-  const open = (e) => openBottle(e, go)
+  const open = (e) => openBottle(e, go) || curtain(e, go)
+  // Com o teclado, a página acompanha a garrafa que recebe o foco dentro da galeria.
+  const focus = (e) => {
+    const it = e.target.closest?.('[data-pin] .rp, [data-pin] .reel-h')
+    if (!it || !e.target.matches(':focus-visible')) return
+    const g = reels.find((x) => x.el.contains(it))
+    g.el.querySelector('.reel-s').scrollLeft = 0
+    window.scrollTo(0, g.el.getBoundingClientRect().top + scrollY + Math.min(g.far, Math.max(0, it.offsetLeft - innerWidth * 0.35)))
+  }
   addEventListener('scroll', frame, { passive: true })
-  addEventListener('resize', frame)
+  addEventListener('resize', measure)
+  document.addEventListener('focusin', focus)
   document.addEventListener('pointermove', tilt, { passive: true })
   document.addEventListener('click', open, true)
   return () => {
     mo.disconnect()
     removeEventListener('scroll', frame)
-    removeEventListener('resize', frame)
+    removeEventListener('resize', measure)
+    document.removeEventListener('focusin', focus)
     document.removeEventListener('pointermove', tilt)
     document.removeEventListener('click', open, true)
   }
@@ -122,7 +160,7 @@ function openBottle(e, go) {
   if (import.meta.env.MODE === 'preview' || !document.startViewTransition || !full()) return
   if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
   const a = e.target.closest?.('a[href^="/vinho/"]')
-  const img = a && !a.closest('dialog') && a.closest('.card, .li')?.querySelector('img')
+  const img = a && !a.closest('dialog') && a.closest('.card, .li, .rp')?.querySelector('img')
   if (!img) return
   e.preventDefault()
   const href = a.getAttribute('href'), slug = href.split('/').pop()
@@ -141,6 +179,32 @@ function openBottle(e, go) {
   })
   t.ready.catch(() => {})
   t.finished.catch(() => {}).finally(() => delete root.dataset.vt)
+  return true
+}
+
+// ---------- entre páginas: um pano verde sobe, a página troca por trás e o pano sai por cima ----------
+let moving = false
+function curtain(e, go) {
+  if (!full() || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const a = e.target.closest?.('#root a[href^="/"]')
+  if (!a || a.target || a.pathname === current() || a.pathname.startsWith('/admin')) return
+  e.preventDefault()
+  if (moving) return
+  moving = true
+  const href = a.getAttribute('href'), c = document.createElement('div')
+  c.className = 'curtain'
+  c.innerHTML = '<span>Cave Royal</span>'
+  c.setAttribute('aria-hidden', 'true')
+  document.body.append(c)
+  if (c.showPopover) { c.popover = 'manual'; c.showPopover() } // para ficar por cima do menu e do carrinho
+  const ease = 'cubic-bezier(.76,0,.24,1)'
+  const run = (frames, duration) => Promise.race([c.animate(frames, { duration, easing: ease, fill: 'both' }).finished.catch(() => {}), pause(duration + 300)])
+  ;(async () => {
+    await run([{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0)' }], 560)
+    go(href)
+    await pause(170)
+    await run([{ clipPath: 'inset(0)' }, { clipPath: 'inset(0 0 100% 0)' }], 720)
+  })().finally(() => { c.remove(); moving = false })
 }
 
 // ---------- adicionar ao carrinho: a garrafa voa até ao ícone ----------

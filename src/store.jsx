@@ -29,13 +29,13 @@ export function StoreProvider({ children }) {
     // Um vinho que foi desativado ou esgotou entretanto sai do carrinho.
     const lines = Object.entries(cart).flatMap(([id, qty]) => {
       const p = byId.get(Number(id))
-      return p && p.status !== 'sold_out' ? [{ p, qty: Math.min(qty, p.max_qty ?? 999) }] : []
+      return p && p.status !== 'sold_out' && p.price_cents ? [{ p, qty: Math.min(qty, p.max_qty ?? 999) }] : []
     })
     const subtotal = lines.reduce((t, l) => t + l.p.price_cents * l.qty, 0)
     const { shipping_cents, free_shipping_from_cents } = data.settings
     const shipping = !lines.length || subtotal >= free_shipping_from_cents ? 0 : shipping_cents
     return {
-      ...data, lines, subtotal, shipping, total: subtotal + shipping,
+      ...data, categories: data.categories.filter((c) => data.products.some((p) => p.category_id === c.id)), lines, subtotal, shipping, total: subtotal + shipping,
       count: lines.reduce((t, l) => t + l.qty, 0),
       wish: wish.filter((id) => byId.has(id)),
       drawer, setDrawer, reload,

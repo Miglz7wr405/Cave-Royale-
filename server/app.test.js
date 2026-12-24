@@ -40,6 +40,13 @@ test('desativar esconde o vinho e impede a compra', async () => {
   assert.ok((await store()).products.some((p) => p.id === 1))
 })
 
+test('preço a zero é sob consulta: aparece na loja mas não se compra', async () => {
+  await call('PATCH', '/admin/products/4', { price_cents: 0 })
+  assert.ok((await store()).products.some((p) => p.id === 4))
+  assert.equal((await order([{ id: 4, qty: 1 }])).status, 409)
+  await call('PATCH', '/admin/products/4', { price_cents: 1000 })
+})
+
 test('esgotado não vende; por encomenda vende e fica assinalado', async () => {
   await call('PATCH', '/admin/products/2', { status: 'sold_out' })
   assert.equal((await order([{ id: 2, qty: 1 }])).status, 409)

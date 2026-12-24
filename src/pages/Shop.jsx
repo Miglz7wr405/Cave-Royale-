@@ -5,10 +5,12 @@ import { SECTIONS, STATUS } from '../api.js'
 import { Card, Title } from '../ui.jsx'
 
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+// Os preços sob consulta (0) ficam sempre no fim.
+const ask = (a, b) => !a.price_cents - !b.price_cents
 const SORT = {
   '': ['Relevância', null],
-  'preco-asc': ['Preço: do mais baixo', (a, b) => a.price_cents - b.price_cents],
-  'preco-desc': ['Preço: do mais alto', (a, b) => b.price_cents - a.price_cents],
+  'preco-asc': ['Preço: do mais baixo', (a, b) => ask(a, b) || a.price_cents - b.price_cents],
+  'preco-desc': ['Preço: do mais alto', (a, b) => ask(a, b) || b.price_cents - a.price_cents],
   nome: ['Nome (A–Z)', (a, b) => a.name.localeCompare(b.name, 'pt')],
 }
 export default function Shop() {
@@ -26,16 +28,16 @@ export default function Shop() {
   if (sort) list = [...list].sort(sort)
   return (
     <div className="wrap page shop">
-      <Title as="h1" a={get('q') ? 'Resultados para' : sec ? 'Loja —' : cat ? 'Loja —' : 'Todos os'} b={get('q') ? `“${get('q')}”` : sec ? SECTIONS[sec] : cat ? cat.name : 'vinhos'} />
+      <Title as="h1" a={get('q') ? 'Resultados para' : ''} b={get('q') ? `“${get('q')}”` : sec ? SECTIONS[sec] : cat ? cat.name : 'Todas as garrafas'} />
       <div className="filters">
         <div className="chips"><button aria-pressed={!cat && !sec} onClick={() => set({})}>Todos</button>{categories.map((c) => <button key={c.id} aria-pressed={cat?.id === c.id} onClick={() => put('categoria', c.slug)}>{c.name}</button>)}</div>
         <label>Disponibilidade<select value={get('estado')} onChange={(e) => put('estado', e.target.value)}><option value="">Todas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label>Ordenar<select value={get('ordem')} onChange={(e) => put('ordem', e.target.value)}>{Object.entries(SORT).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
       </div>
-      <p className="muted" role="status">{list.length} {list.length === 1 ? 'vinho' : 'vinhos'}</p>
-      {list.length > 0 ? <div className="cards five">{list.slice(0, n).map((p) => <Card key={p.id} p={p} />)}</div>
+      <p className="muted" role="status">{list.length} {list.length === 1 ? 'garrafa' : 'garrafas'}</p>
+      {list.length > 0 ? <div className="cards" key={sp.toString()}>{list.slice(0, n).map((p) => <Card key={p.id} p={p} />)}</div>
         : <p className="empty">Nenhum vinho corresponde à pesquisa. <button className="link" onClick={() => set({})}>Limpar filtros</button></p>}
-      {list.length > n && <p className="center"><button className="btn line" onClick={() => setN(n + 40)}>Mostrar mais vinhos</button></p>}
+      {list.length > n && <p className="center"><button className="btn line" onClick={() => setN(n + 40)}>Mostrar mais garrafas</button></p>}
     </div>
   )
 }

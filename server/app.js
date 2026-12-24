@@ -131,6 +131,7 @@ export function createApp({ db, adminPassword, secret, secure = false }) {
         const [p] = await d.q('SELECT * FROM products WHERE id = $1 AND active = 1 FOR UPDATE', [id])
         if (!p) throw bad('Um dos vinhos do carrinho já não está disponível.', 409)
         if (p.status === 'sold_out') throw bad(`"${p.name}" está esgotado.`, 409)
+        if (!p.price_cents) throw bad(`O preço de "${p.name}" é sob consulta. Fale connosco.`, 409)
         const tracked = p.status === 'in_stock' && p.stock_qty !== null
         if (tracked && p.stock_qty < qty) throw bad(`Só temos ${p.stock_qty} unidade(s) de "${p.name}".`, 409)
         if (tracked) await d.q(`UPDATE products SET stock_qty = stock_qty - $1::int,
