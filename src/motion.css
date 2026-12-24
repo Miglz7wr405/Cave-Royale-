@@ -29,7 +29,7 @@
 @keyframes up{from{opacity:0;transform:translateY(26px)}}
 
 /* pano entre páginas */
-.curtain{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:99;background:var(--green);color:var(--gold);display:grid;place-items:center;clip-path:inset(100% 0 0 0);overflow:hidden}
+.curtain{pointer-events:none;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:99;background:var(--green);color:var(--gold);display:grid;place-items:center;clip-path:inset(100% 0 0 0);overflow:hidden}
 .curtain span{font:400 clamp(30px,4.6vw,66px)/1 var(--serif);letter-spacing:.02em;animation:up .6s .2s var(--ease) both}
 
 /* cabeçalho que acompanha o scroll */
