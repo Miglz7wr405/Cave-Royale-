@@ -22,7 +22,7 @@
 .intro .logo{transform:scale(1.35);transform-origin:top;animation:logoin 1.6s .2s var(--ease) both}
 @keyframes logoin{from{opacity:0;transform:scale(1.6);filter:blur(12px)}}
 .intro .logo-bottle path{animation:pour 2.2s .5s var(--ease) both}
-.intro-text p{margin-top:40px;font:400 19px/1.4 var(--serif);padding:0 20px;animation:up .9s 1s var(--ease) both}
+.intro-text p{margin-top:40px;text-wrap:balance;font:400 19px/1.4 var(--serif);padding:0 20px;animation:up .9s 1s var(--ease) both}
 .intro .btn{position:absolute;z-index:2;bottom:44px;left:50%;translate:-50% 0;background:rgba(0,0,0,.4);border-color:rgba(247,242,233,.7);color:#f7f2e9;white-space:nowrap;animation:up .8s .8s var(--ease) both}
 .intro-bar{position:absolute;z-index:2;left:0;bottom:0;height:2px;width:100%;background:var(--gold);transform-origin:left;transform:scaleX(var(--t,0));transition:transform .28s linear}
 .intro.still .intro-bar{animation:grow 4.2s linear both}@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}

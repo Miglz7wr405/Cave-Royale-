@@ -86,7 +86,7 @@ function Header() {
       <div className={`bar ${pathname === '/' ? 'over' : ''}`}><header className="head wrap">
         <button className="ico burger" aria-label="Menu" aria-expanded={open === 'menu'} onClick={() => setOpen('menu')}><Icon n="menu" /></button>
         <nav className="nav" aria-label="Principal">
-          <div className="drop"><NavLink to="/loja">Loja</NavLink><div>{categories.map((c) => <Link key={c.id} to={`/loja?categoria=${c.slug}`}>{c.name}</Link>)}<Link to="/loja">Todas as garrafas</Link></div></div>
+          <div className="drop" onClick={(e) => { e.currentTarget.dataset.shut = "" }} onMouseLeave={(e) => { delete e.currentTarget.dataset.shut }}><NavLink to="/loja">Loja</NavLink><div>{categories.map((c) => <Link key={c.id} to={`/loja?categoria=${c.slug}`}>{c.name}</Link>)}<Link to="/loja">Todas as garrafas</Link></div></div>
           <NavLink to="/sobre">A casa</NavLink><NavLink to="/blog">Blog</NavLink><NavLink to="/contacto">Contacto</NavLink>
         </nav>
         <Link to="/" className="home" aria-label="Cave Royal, página inicial"><Logo /></Link>
