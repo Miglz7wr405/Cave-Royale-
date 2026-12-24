@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store.jsx'
 import { api, eur } from '../api.js'
@@ -12,13 +12,23 @@ export const Shipping = () => { const { settings: s } = useStore(); return <Page
 export const Terms = () => <Page a="Termos e" b="condições"><p>A venda de bebidas alcoólicas é proibida a menores de 18 anos. Ao encomendar, confirma que tem idade legal.</p><p>Os preços incluem IVA. A encomenda só fica fechada depois de confirmarmos consigo a disponibilidade, o pagamento e a entrega.</p><p>Os seus dados servem apenas para tratar da encomenda e responder aos seus contactos.</p></Page>
 export const Wishlist = () => { const { products, wish } = useStore(); const l = products.filter((p) => wish.includes(p.id)); return <div className="wrap page"><Title as="h1" a="Os seus" b="favoritos" />{l.length ? <div className="cards">{l.map((p) => <Card key={p.id} p={p} />)}</div> : <p className="muted">Toque no coração de um vinho para o guardar aqui.</p>}</div> }
 
-const POSTS = [
-  { slug: 'temperatura-certa', img: '/img/tasting.jpg', t: 'A temperatura certa para servir vinho', p: ['A temperatura muda tudo num vinho. Demasiado quente, o álcool sobressai; demasiado frio, os aromas escondem-se.', 'Como guia: espumantes entre 6 e 8 °C, brancos e rosés entre 8 e 12 °C, tintos leves entre 14 e 16 °C e tintos encorpados entre 16 e 18 °C.', 'Vinte minutos no frigorífico antes de servir fazem maravilhas por um tinto guardado à temperatura da sala.'] },
-  { slug: 'guardar-vinho-em-casa', img: '/img/cellar.jpg', t: 'Como guardar vinho em casa', p: ['Procure um local escuro, fresco e sem vibrações, com temperatura estável, idealmente entre 12 e 16 °C.', 'As garrafas com rolha de cortiça guardam-se deitadas, para a rolha se manter húmida.', 'Evite a cozinha: o calor e as mudanças de temperatura envelhecem o vinho depressa.'] },
-  { slug: 'vinho-e-comida', img: '/img/about.jpg', t: 'Vinho e comida: três regras simples', p: ['Equilibre a intensidade: pratos leves pedem vinhos leves, pratos ricos pedem vinhos com corpo.', 'A acidez corta a gordura. Um branco fresco liga bem com peixe gordo e marisco.', 'Nas sobremesas, o vinho deve ser pelo menos tão doce como o prato.'] },
-]
-export const Blog = () => <div className="wrap page"><Title as="h1" a="O nosso" b="blog" /><div className="posts">{POSTS.map((x) => <Link key={x.slug} to={`/blog/${x.slug}`}><img src={x.img} alt="" /><h2>{x.t}</h2><p>{x.p[0]}</p><span className="more">Ler artigo</span></Link>)}</div></div>
-export const Article = () => { const x = POSTS.find((p) => p.slug === useParams().slug); return x ? <Page a="" b={x.t} img={x.img}>{x.p.map((t) => <p key={t}>{t}</p>)}<Link className="more" to="/blog">Voltar ao blog</Link></Page> : <NotFound /> }
+let cache // os artigos ficam em memória enquanto a loja está aberta
+function usePosts() {
+  const [l, set] = useState(cache), [err, setErr] = useState('')
+  useEffect(() => { api('GET', '/posts').then((r) => set((cache = r))).catch((e) => setErr(e.message)) }, [])
+  return [l, err]
+}
+const blocks = (t) => t.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean)
+export const Blog = () => {
+  const [l, err] = usePosts()
+  return <div className="wrap page"><Title as="h1" a="O nosso" b="blog" />{err && !l && <p className="err">{err}</p>}{l && !l.length && <p className="muted">Os primeiros artigos estão a caminho.</p>}
+    <div className="posts">{l?.map((x) => <Link key={x.id} to={`/blog/${x.slug}`}>{x.image && <img src={x.image} alt="" />}<h2>{x.title}</h2><p>{blocks(x.body).find((t) => !t.startsWith('# '))}</p><span className="more">Ler artigo</span></Link>)}</div></div>
+}
+export const Article = () => {
+  const [l, err] = usePosts(), { slug } = useParams(), x = l?.find((p) => p.slug === slug)
+  if (!l) return <div className="wrap page"><p className="err">{err}</p></div>
+  return x ? <Page a="" b={x.title} img={x.image}>{blocks(x.body).map((t, i) => (t.startsWith('# ') ? <h2 key={i}>{t.slice(2)}</h2> : <p key={i}>{t}</p>))}<Link className="more" to="/blog">Voltar ao blog</Link></Page> : <NotFound />
+}
 
 export function Contact() {
   const { settings: s, products } = useStore()

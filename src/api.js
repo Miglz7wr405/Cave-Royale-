@@ -17,4 +17,4 @@ export const SECTIONS = { featured: 'A coleção', staff: 'Escolhas da casa', gi
 export const STATUS = { in_stock: 'Em stock', sold_out: 'Esgotado', on_order: 'Por encomenda' }
 // Na pré-visualização o site não está na raiz do domínio, e um url() relativo dentro de uma variável CSS conta a partir da folha de estilos.
 export const asset = (p) => (import.meta.env.MODE === 'preview' ? new URL(p.replace(/^\//, ''), document.baseURI).href : p)
-export const DEFAULT_INTRO = '/media/intro.mp4'
+export const DEFAULT_INTRO = '/media/entrada.mp4'

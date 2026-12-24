@@ -17,6 +17,9 @@ export default function Intro() {
   const [state, setState] = useState(() =>
     settings.intro_enabled && settings.intro_video && !played && (import.meta.env.MODE === 'preview' || location.pathname === '/' || !seen()) ? 'on' : 'off')
   const [mode, setMode] = useState('wait') // wait | film | still
+  // O filme da casa tem uma versão deitada e outra ao alto; um vídeo enviado na administração serve para os dois.
+  const own = settings.intro_video === DEFAULT_INTRO
+  const [src] = useState(() => (own && innerHeight > innerWidth ? settings.intro_video.replace('.mp4', '-m.mp4') : settings.intro_video))
   const video = useRef(null), box = useRef(null)
   const end = () => setState((s) => (s === 'on' ? 'out' : s))
 
@@ -40,10 +43,10 @@ export default function Intro() {
 
   if (state === 'off') return null
   return (
-    <div ref={box} tabIndex={-1} className={`intro ${state} ${mode}`} role="dialog" aria-label="Vídeo de entrada">
+    <div ref={box} tabIndex={-1} className={`intro ${own ? 'own' : ''} ${state} ${mode}`} role="dialog" aria-label="Vídeo de entrada">
       <div className="intro-in">
-        {settings.intro_video === DEFAULT_INTRO && <div className="intro-still" />}
-        <video ref={video} src={settings.intro_video} muted playsInline preload="auto" onEnded={end}
+        {own && <div className="intro-still" />}
+        <video ref={video} src={src} muted playsInline preload="auto" onEnded={end}
           onPlaying={() => setMode('film')} onError={() => setMode((m) => (m === 'wait' ? 'still' : m))}
           onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) v.parentElement.style.setProperty('--t', v.currentTime / v.duration) }} />
         <div className="intro-text"><Logo /><p>Vinhos exclusivos, escolhidos garrafa a garrafa</p></div>

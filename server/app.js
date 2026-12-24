@@ -104,6 +104,8 @@ export function createApp({ db, adminPassword, secret, secure = false }) {
     res.json(pub(p))
   })
 
+  api.get('/posts', async (_req, res) => res.json(await db.q('SELECT id, slug, title, image, body, created_at FROM posts WHERE active = 1 ORDER BY id DESC')))
+
   api.post('/orders', limiter(20, 10 * 60_000), async (req, res) => {
     const b = req.body ?? {}
     const c = {}
@@ -175,16 +177,18 @@ export function createApp({ db, adminPassword, secret, secure = false }) {
     if (!p) throw bad('Vinho não encontrado.', 404)
     return p
   }
+  const picture = (v) => {
+    const u = str(v, 500)
+    if (u && !/^(https:\/\/|\/(?!\/))/.test(u)) throw bad('Endereço de imagem inválido.')
+    return u
+  }
   // Só valida e devolve os campos enviados, para servir a criação e as alterações rápidas.
   async function clean(b) {
     const o = {}
     if ('name' in b && !(o.name = str(b.name))) throw bad('Indique o nome do vinho.')
     for (const k of ['producer', 'region', 'year', 'volume', 'grapes', 'alcohol']) if (k in b) o[k] = str(b[k])
     if ('description' in b) o.description = str(b.description, 5000)
-    if ('image' in b) {
-      o.image = str(b.image, 500)
-      if (o.image && !/^(https:\/\/|\/(?!\/))/.test(o.image)) throw bad('Endereço de imagem inválido.')
-    }
+    if ('image' in b) o.image = picture(b.image)
     if ('price_cents' in b) o.price_cents = cents(b.price_cents, 'Preço')
     if ('old_price_cents' in b) o.old_price_cents = b.old_price_cents == null ? null : cents(b.old_price_cents, 'Preço anterior')
     if ('stock_qty' in b) o.stock_qty = b.stock_qty == null ? null : cents(b.stock_qty, 'Quantidade')
@@ -230,6 +234,37 @@ export function createApp({ db, adminPassword, secret, secure = false }) {
   })
   admin.delete('/products/:id', async (req, res) => {
     await db.q('DELETE FROM products WHERE id=$1', [(await one(req.params.id)).id])
+    res.json({ ok: true })
+  })
+
+  const cleanPost = (b) => {
+    const o = {}
+    if ('title' in b && !(o.title = str(b.title))) throw bad('Indique o título do artigo.')
+    if ('body' in b) o.body = str(b.body, 50_000)
+    if ('image' in b) o.image = picture(b.image)
+    if ('active' in b) o.active = b.active ? 1 : 0
+    return o
+  }
+  const post = async (id) => {
+    const n = Number(id), [p] = Number.isInteger(n) && n > 0 && n < 2 ** 31 ? await db.q('SELECT * FROM posts WHERE id = $1', [n]) : []
+    if (!p) throw bad('Artigo não encontrado.', 404)
+    return p
+  }
+  admin.get('/posts', async (_req, res) => res.json(await db.q('SELECT * FROM posts ORDER BY id DESC')))
+  admin.post('/posts', async (req, res) => {
+    const o = cleanPost({ title: '', ...req.body })
+    o.slug = await uniqueSlug(db, o.title, 'posts')
+    const k = Object.keys(o)
+    res.status(201).json((await db.q(`INSERT INTO posts (${k}) VALUES (${k.map((_, i) => `$${i + 1}`)}) RETURNING *`, Object.values(o)))[0])
+  })
+  // O endereço do artigo não muda com o título, para não partir ligações já partilhadas.
+  admin.patch('/posts/:id', async (req, res) => {
+    const { id } = await post(req.params.id), o = cleanPost(req.body ?? {}), k = Object.keys(o)
+    if (k.length) await db.q(`UPDATE posts SET ${k.map((x, i) => `${x}=$${i + 1}`)} WHERE id=$${k.length + 1}`, [...Object.values(o), id])
+    res.json(await post(id))
+  })
+  admin.delete('/posts/:id', async (req, res) => {
+    await db.q('DELETE FROM posts WHERE id=$1', [(await post(req.params.id)).id])
     res.json({ ok: true })
   })
 

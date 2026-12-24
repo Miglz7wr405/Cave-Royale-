@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { openLocal, prepare, sessionKey } from './db.js'
+import { openLocal, prepare, sessionKey, FIRST_POSTS } from './db.js'
 import { createApp } from './app.js'
 
 let srv, db, base, cookie
@@ -38,6 +38,33 @@ test('desativar esconde o vinho e impede a compra', async () => {
   assert.equal((await order([{ id: 1, qty: 1 }])).status, 409)
   await call('PATCH', '/admin/products/1', { active: 1 })
   assert.ok((await store()).products.some((p) => p.id === 1))
+})
+
+test('blog: criar, esconder, editar e apagar artigos', async () => {
+  const list = async () => (await call('GET', '/posts', undefined, false)).body
+  assert.deepEqual((await list()).map((p) => p.slug), FIRST_POSTS.map((p) => p.slug))
+  assert.equal((await call('POST', '/admin/posts', { title: 'X' }, false)).status, 401)
+  assert.equal((await call('POST', '/admin/posts', { title: ' ' })).status, 400)
+  assert.equal((await call('POST', '/admin/posts', { title: 'X', image: 'javascript:1' })).status, 400)
+  const { body: p } = await call('POST', '/admin/posts', { title: 'Colheita 2026', body: 'Um\n\nDois' })
+  assert.equal((await call('POST', '/admin/posts', { title: 'Colheita 2026' })).body.slug, 'colheita-2026-2')
+  assert.equal((await list())[1].slug, 'colheita-2026')
+  await call('PATCH', `/admin/posts/${p.id}`, { active: false })
+  assert.ok(!(await list()).some((x) => x.id === p.id))
+  assert.equal((await call('PATCH', `/admin/posts/${p.id}`, { title: 'Outro' })).body.slug, 'colheita-2026')
+  assert.equal((await call('DELETE', `/admin/posts/${p.id}`)).status, 200)
+  assert.equal((await call('DELETE', `/admin/posts/${p.id}`)).status, 404)
+})
+
+test('uma base de dados anterior ganha o blog sem perder nem repetir vinhos', async () => {
+  const old = await openLocal()
+  const cat = () => ({ categories: [{ slug: 'tinto', name: 'Tinto' }], products: [{ name: 'A', category: 'tinto', price_cents: 1000 }] })
+  await prepare(old, cat)
+  await old.exec('DROP TABLE posts; UPDATE products SET price_cents = 5')
+  assert.equal(await prepare(old, cat), 0)
+  assert.deepEqual((await old.q('SELECT price_cents FROM products')), [{ price_cents: 5 }])
+  assert.equal((await old.q('SELECT 1 FROM posts')).length, 3)
+  await old.close()
 })
 
 test('preço a zero é sob consulta: aparece na loja mas não se compra', async () => {

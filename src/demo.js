@@ -5,6 +5,7 @@ const files = async () => {
   const packs = await Promise.all(Array.from({ length: s.packs }, (_, i) => fetch(`./fotos-${i}.json`).then((r) => r.json())))
   const img = new Map(packs.flat().map(({ f, d }) => [f, URL.createObjectURL(new Blob([Uint8Array.from(atob(d), (c) => c.charCodeAt(0))], { type: 'image/webp' }))]))
   s.products.forEach((p) => { p.image = img.get(p.image) || p.image })
+  s.posts.forEach((p, i) => Object.assign(p, { id: 3 - i, active: 1, created_at: '2026-12-21 10:00:00' }))
   db = { ...s, orders: [], messages: [], subscribers: [] }
 }
 const fail = (m, status = 400) => { throw Object.assign(new Error(m), { status }) }
@@ -26,6 +27,11 @@ export async function demo(method, url, b = {}) {
       db.orders.unshift(o)
       return o
     }
+    case 'GET posts': return db.posts.filter((p) => p.active)
+    case 'GET admin/posts': return [...db.posts]
+    case 'POST admin/posts': { const p = { active: 1, ...b, id: Date.now(), slug: `artigo-${Date.now()}`, created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') }; db.posts.unshift(p); return p }
+    case 'PATCH admin/posts': return { ...Object.assign(find(db.posts), b) }
+    case 'DELETE admin/posts': db.posts = db.posts.filter((p) => p.id !== Number(id)); return {}
     case 'POST messages': db.messages.unshift({ ...b, id: Date.now(), created_at: new Date().toISOString().slice(0, 19) }); return {}
     case 'POST subscribe': db.subscribers.push(b); return {}
     case 'GET admin/me': return { admin: true }

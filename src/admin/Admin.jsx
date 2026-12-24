@@ -28,10 +28,10 @@ export default function Admin() {
   return (
     <div className="adm">
       <header className="adm-top"><div className="wrap"><Logo />
-        <nav><NavLink to="/admin" end>Vinhos</NavLink><NavLink to="/admin/encomendas">Encomendas</NavLink><NavLink to="/admin/mensagens">Mensagens</NavLink><NavLink to="/admin/definicoes">Definições</NavLink></nav>
+        <nav><NavLink to="/admin" end>Vinhos</NavLink><NavLink to="/admin/blog">Blog</NavLink><NavLink to="/admin/encomendas">Encomendas</NavLink><NavLink to="/admin/mensagens">Mensagens</NavLink><NavLink to="/admin/definicoes">Definições</NavLink></nav>
         <Link to="/" className="link">Ver loja</Link><button className="link" onClick={() => run(() => api('POST', '/admin/logout')).then(() => setOk(false))}>Sair</button></div></header>
       <main className="wrap adm-main"><Routes>
-        <Route index element={<Wines run={run} />} /><Route path="encomendas" element={<Orders run={run} />} />
+        <Route index element={<Wines run={run} />} /><Route path="blog" element={<Posts run={run} />} /><Route path="encomendas" element={<Orders run={run} />} />
         <Route path="mensagens" element={<Messages run={run} />} /><Route path="definicoes" element={<Settings run={run} />} />
       </Routes></main>
       {toast && <p className={`toast ${toast.bad ? 'bad' : ''}`} role="status">{toast.msg}</p>}
@@ -98,10 +98,12 @@ async function shrink(file) {
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Não foi possível preparar a imagem.'))), 'image/webp', 0.88))
 }
 
+const sendPhoto = async (file) => { const u = await api('POST', '/admin/upload', await shrink(file)); if (u.kind !== 'image') throw new Error('Escolha uma imagem.'); return u }
+
 function Editor({ p, cats, run, close, saved, removed }) {
   const ref = useRef(null), [img, setImg] = useState(p.image || ''), [busy, setBusy] = useState(false)
   useEffect(() => { ref.current.showModal() }, [])
-  const upload = async (e) => { const file = e.target.files[0]; if (!file) return; setBusy(true); const r = await run(async () => { const u = await api('POST', '/admin/upload', await shrink(file)); if (u.kind !== 'image') throw new Error('Escolha uma imagem.'); return u }); setBusy(false); if (r) setImg(r.url) }
+  const upload = async (e) => { const file = e.target.files[0]; if (!file) return; setBusy(true); const r = await run(() => sendPhoto(file)); setBusy(false); if (r) setImg(r.url) }
   const submit = async (e) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
@@ -132,6 +134,35 @@ function Editor({ p, cats, run, close, saved, removed }) {
       <div className="end">{p.id && <button type="button" className="link" onClick={async () => { if (confirm(`Apagar "${p.name}" de vez? Para o esconder da loja, basta desativá-lo.`) && await run(() => api('DELETE', `/admin/products/${p.id}`), 'Vinho apagado')) removed(p.id) }}>Apagar vinho</button>}<button type="button" className="btn line" onClick={() => ref.current.close()}>Cancelar</button><button className="btn" disabled={busy}>{busy ? 'A enviar imagem…' : 'Guardar'}</button></div>
     </form></dialog>
   )
+}
+
+function Posts({ run }) {
+  const [l, set] = useState(null), [edit, setEdit] = useState(null)
+  useEffect(() => { run(() => api('GET', '/admin/posts')).then((r) => r && set(r)) }, [run])
+  if (!l) return null
+  const put = (p) => set((l) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? p : x)) : [p, ...l]))
+  return <><div className="adm-head"><h1>Blog</h1><button className="btn" onClick={() => setEdit({})}>Novo artigo</button></div>{!l.length && <p className="empty">Ainda não há artigos.</p>}
+    {l.map((p) => <div className={`arow post ${p.active ? '' : 'off'}`} key={p.id}>{p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="noimg" />}<div className="an"><b>{p.title}</b><small>{date(p.created_at)}</small></div>
+      <button className="sw" role="switch" aria-checked={!!p.active} aria-label={`Visível no blog: ${p.title}`} onClick={async () => { const r = await run(() => api('PATCH', `/admin/posts/${p.id}`, { active: !p.active }), p.active ? 'Escondido do blog' : 'Visível no blog'); if (r) put(r) }}>{p.active ? 'Visível' : 'Escondido'}</button><button className="link" onClick={() => setEdit(p)}>Editar</button></div>)}
+    {edit && <PostEditor p={edit} run={run} close={() => setEdit(null)} saved={(p) => { put(p); setEdit(null) }} removed={(id) => { set((l) => l.filter((x) => x.id !== id)); setEdit(null) }} />}</>
+}
+
+function PostEditor({ p, run, close, saved, removed }) {
+  const ref = useRef(null), [img, setImg] = useState(p.image || ''), [busy, setBusy] = useState(false)
+  useEffect(() => { ref.current.showModal() }, [])
+  const upload = async (e) => { const file = e.target.files[0]; if (!file) return; setBusy(true); const r = await run(() => sendPhoto(file)); setBusy(false); if (r) setImg(r.url) }
+  const submit = async (e) => {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    const r = await run(() => api(p.id ? 'PATCH' : 'POST', '/admin/posts' + (p.id ? `/${p.id}` : ''), { title: f.get('title'), body: f.get('body'), image: img, active: f.has('active') }), 'Artigo guardado')
+    if (r) saved(r)
+  }
+  return <dialog ref={ref} className="ed" onClose={close} aria-label={p.id ? 'Editar artigo' : 'Novo artigo'}><form onSubmit={submit}><h2>{p.id ? 'Editar artigo' : 'Novo artigo'}</h2>
+    <div className="fields"><label className="f w">Título<input name="title" defaultValue={p.title ?? ''} required maxLength="200" /></label>
+      <div className="w up">{img && <img src={img} alt="" />}<label className="f">Fotografia (JPG, PNG ou WebP)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} /></label></div>
+      <label className="f w">Texto<textarea name="body" rows="14" defaultValue={p.body ?? ''} required maxLength="50000" /><small className="muted">Deixe uma linha em branco entre parágrafos. Para um subtítulo, comece a linha com “# ”.</small></label>
+      <label className="r w"><input type="checkbox" name="active" defaultChecked={p.id ? !!p.active : true} />Visível no blog</label></div>
+    <div className="end">{p.id && <button type="button" className="link" onClick={async () => { if (confirm(`Apagar "${p.title}" de vez? Para o esconder, basta desligar “Visível”.`) && await run(() => api('DELETE', `/admin/posts/${p.id}`), 'Artigo apagado')) removed(p.id) }}>Apagar artigo</button>}<button type="button" className="btn line" onClick={() => ref.current.close()}>Cancelar</button><button className="btn" disabled={busy}>{busy ? 'A enviar imagem…' : 'Guardar'}</button></div></form></dialog>
 }
 
 const OS = ['nova', 'confirmada', 'enviada', 'entregue', 'cancelada']
